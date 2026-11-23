@@ -1,0 +1,3 @@
+[submodule "repos/mattpocock-skills"]
+	path = repos/mattpocock-skills
+	url = git@github.com:mattpocock/skills.git
