@@ -46,14 +46,17 @@ If yes → <next step>. If no → <next step>.
 - Success criteria live in the file as numbers, written before any run.
 - Code reads only the keys the file defines and fails on missing or unknown keys. No defaults
   hidden in code.
-- The launcher expands the file into a `plan.csv` with one row per run and its exact command. A
-  restart whose plan or code version differs from the existing `plan.csv` stops and says to move
-  the old results aside.
+- The launcher expands the file into a `plan.csv` with one row per run and its exact command.
+  Compare the plan against the recorded snapshot on resume. If it differs, stop and say to use a
+  fresh stage directory.
 
 ## The launcher
 
 - One readable launcher per experiment, with named stages. Finished runs are skipped, so a rerun
   resumes. Devices can be added or removed while a stage runs.
+- For new tta-mammo Python launchers, call `launch.freeze(..., stage_root=root)` before loading the
+  protocol or expanding a persisted plan. Keep the stage root under the main repo's
+  `experiments/<name>/out/`. Resume from its `snapshot.json` and keep the referenced snapshot worktree.
 - Each run directory records its settings, code version, input hashes and hardware.
 - Error messages say what went wrong and what to do next.
 - The launcher builds the planned figures and tables from the run directories; rerunning the
