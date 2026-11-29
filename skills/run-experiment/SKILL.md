@@ -66,30 +66,46 @@ If yes → <next step>. If no → <next step>.
   directory plus a summary run per stage with the figures and tables. A failed sync keeps results
   on disk, prints the command that redoes it, and makes the stage exit non-zero.
 
-## Results
+## Results on disk
 
 - The results directory on disk is the only source of truth. The tracker mirrors it; nothing reads
   results back from the tracker.
 - The README explains every output column and how to view the results.
-- `RESULTS.md` next to the README is where I look at results; I should never need to open the
-  output files. One section per question. Embed each current figure (`![](<outputs>/...)`) with
-  two lines: `Read:` the axes and encodings, `Shows:` the takeaway.
 - Link only the current output version. Older `_vN` folders stay on disk, unmentioned.
 - Keep final model weights, if any. Resume state from finished runs can be deleted.
 
-## Verdict
+## RESULTS.md
 
-When results are in, put this at the top of `RESULTS.md`:
+`RESULTS.md` next to the README is where I look at results; I should never need to open the output
+files. Reader: me coming back cold, or my advisor. It must make sense without the plan open.
 
-```
-Answer: <one line>
-Prediction: held / failed / surprise
-Changes RESEARCH.md: <belief and new confidence, or new open question>
-```
+Order:
 
-Draft it from the results and propose the RESEARCH.md edit; I confirm both. If the result fills
-an evidence slot in the outline, link it there.
+1. Verdict block, exactly:
+   ```
+   Answer: <one plain sentence>
+   Prediction: held / failed / surprise
+   Changes RESEARCH.md: <belief and new confidence, or new open question>
+   ```
+2. Why: 3-5 short bullets in plain words, each with the one number that supports it.
+3. One section per question. Each has at most one figure and one small table (no more than about
+   5 columns), then one or two sentences on what it shows. Embed each figure
+   (`![](<outputs>/...)`) with `Read:` (axes, encodings) and `Shows:` (takeaway).
+4. Pre-set test: the success criterion in words, and pass or fail.
+5. Side findings, if any, one or two sentences each.
+6. Links: README, code, config, and the full CSV tables.
+
+Rules:
+
+- About 60 lines. Full tables go in CSVs and are linked, not pasted.
+- No internal codes (C1, J, gate, cell, arm ids) unless defined in words where first used.
+- Sentences under about 30 words. Round to the precision that matters (3 decimals for AUROC).
+- Status words: pass, fail, partial, not run. No emojis, bold or italics.
+- Every number in RESULTS.md must be in an output file.
+
+Draft the verdict and the RESEARCH.md edit from the results; I confirm both. If the result fills an
+evidence slot in the outline, link it there.
 
 ## Writing
 
-Keep READMEs and summaries short: the answer first, then only what I need to check it.
+Keep READMEs short: the answer first, then only what I need to check it.
