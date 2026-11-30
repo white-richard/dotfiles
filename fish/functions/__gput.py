@@ -18,6 +18,18 @@ PALETTE = ["38;5;39", "38;5;208", "38;5;170", "38;5;220", "38;5;51", "38;5;203",
            "38;5;141", "38;5;180", "38;5;75", "38;5;214", "38;5;121", "38;5;217"]
 OTHER_COLOR, IDLE_COLOR, DIM = "38;5;245", "38;5;238", "2"
 OTHERS = "\0others"  # Pseudo-user for everyone outside a --user filter.
+ACTIVITY = ("measured", "active")  # Per-user seconds with SM utilization known / computing.
+HELD_IDLE = 0.5  # An hour is "held idle" when under half the measured holding time computed.
+
+
+def add_seconds(target, source, rename=lambda user: user):
+    for user, seconds in source.items():
+        user = rename(user)
+        target[user] = target.get(user, 0.0) + seconds
+
+
+def empty_row():
+    return dict(observed=0.0, users={}, measured={}, active={})
 
 
 def load_usage(directory, state):
@@ -30,11 +42,11 @@ def load_usage(directory, state):
         seen.add((entry["id"], entry["gpu"]))
         bucket = records.setdefault(
             (entry["hour"], entry["gpu"]),
-            dict(index=entry["index"], name=entry["name"], observed=0.0, users={}),
+            dict(index=entry["index"], name=entry["name"], observed=0.0, users={}, measured={}, active={}),
         )
         bucket["observed"] += entry["observed"]
-        for user, seconds in entry["users"].items():
-            bucket["users"][user] = bucket["users"].get(user, 0.0) + seconds
+        for key in ("users",) + ACTIVITY:
+            add_seconds(bucket[key], entry.get(key, {}))
 
     try:
         with (directory / "usage.jsonl").open() as log:
@@ -94,25 +106,39 @@ def aggregate(records, periods, focus):
     gpus, totals = {}, {}
     for (hour, uuid), bucket in records.items():
         gpus[uuid] = (bucket["index"], bucket["name"])
-        rows = totals.setdefault(uuid, [dict(observed=0.0, users={}) for _ in periods])
+        rows = totals.setdefault(uuid, [empty_row() for _ in periods])
         for i, (_, start, end) in enumerate(periods):
             if start <= hour < end:
                 rows[i]["observed"] += bucket["observed"]
-                for user, seconds in bucket["users"].items():
-                    if focus and user not in focus:
-                        user = OTHERS
-                    rows[i]["users"][user] = rows[i]["users"].get(user, 0.0) + seconds
+                for key in ("users",) + ACTIVITY:
+                    add_seconds(rows[i][key], bucket.get(key, {}),
+                                lambda user: OTHERS if focus and user not in focus else user)
                 break
     return gpus, totals
 
 
 def combine(rows):
-    total = dict(observed=0.0, users={})
+    total = empty_row()
     for row in rows:
         total["observed"] += row["observed"]
-        for user, seconds in row["users"].items():
-            total["users"][user] = total["users"].get(user, 0.0) + seconds
+        for key in ("users",) + ACTIVITY:
+            add_seconds(total[key], row.get(key, {}))
     return total
+
+
+def held_idle(row, user):
+    """(idle seconds, measured seconds) of holding time; idle = measured but not computing."""
+    measured = row.get("measured", {}).get(user, 0.0)
+    return max(0.0, measured - row.get("active", {}).get(user, 0.0)), measured
+
+
+def activity_note(row, user, share=True):
+    idle, measured = held_idle(row, user)
+    if measured < 60 or idle < 60:
+        return ""
+    if not share:
+        return " idle %.1fh" % (idle / 3600)
+    return "  idle %.1fh (%.0f%%)" % (idle / 3600, 100 * idle / measured)
 
 
 def allocate(parts, width):
@@ -483,6 +509,10 @@ def timeline(painter, rows, slots, end, user, cells):
         else:
             glyph = "░▒▓█"[min(3, int(4 * used / observed))]
             style = MY_COLOR if user is None else painter.styles[user][0]
+            if user is not None:
+                idle, measured = held_idle(row, user)
+                if measured >= 60 and idle > (1 - HELD_IDLE) * measured:
+                    glyph = "○"  # Holding the GPU but mostly not computing.
         parts.append(painter.paint(glyph * cells, style))
     return "".join(parts)
 
@@ -511,10 +541,14 @@ def render_report(records, periods, focus, indices, no_color=False):
         for user in sorted(users, key=lambda u: -total["users"][u]):
             seconds = total["users"][user]
             filled = max(1, round(12 * seconds / observed))
-            print("  %-14s %s%s %5.1fh" % (
+            print("  %-14s %s%s %5.1fh%s" % (
                 user, painter.paint("█" * filled, painter.styles[user][0]),
-                "·" * (12 - filled), seconds / 3600))
-    print("░▒▓█ low→high use  · idle  ? no data  (hourly, local; shared time split)")
+                "·" * (12 - filled), seconds / 3600, activity_note(total, user)))
+    print("░▒▓█ low→high use  ○ held but mostly idle  · free  ? no data  (hourly, local; shared time split)")
+    idlers = sorted(((held_idle(total, u)[0], u) for u in users if held_idle(total, u)[0] >= 360), reverse=True)
+    if idlers:
+        print("Held without computing (SM < %d%%): %s" % (gpuu.ACTIVE_SM, ", ".join(
+            "%s %.1f GPU-h" % (user, idle / 3600) for idle, user in idlers)))
     if focus and not users:
         print("No activity recorded for selected users.")
     label_width = max(9, min(18, max((len(user) + 2 for user in users), default=9)))
@@ -548,9 +582,10 @@ def render_report(records, periods, focus, indices, no_color=False):
                 label = "  " + user
                 if len(label) > label_width:
                     label = label[:label_width - 1] + "…"
-                print("%s │%s│ %5.1fh" % (
+                print("%s │%s│ %5.1fh%s" % (
                     painter.paint(label.ljust(label_width), painter.styles[user][0]),
-                    timeline(painter, hourly[uuid], slots, end, user, cells), seconds / 3600))
+                    timeline(painter, hourly[uuid], slots, end, user, cells), seconds / 3600,
+                    activity_note(row, user, share=False)))
 
 
 def main():
@@ -608,9 +643,11 @@ def main():
     except (OSError, RuntimeError) as error:
         print("Warning: collector not running (%s); showing recorded history." % error, file=sys.stderr)
     state = gpuu.read_state(directory)
-    if gpuu.collector_running(directory) and state.get("usage_version") != 1:
-        print("Warning: the running collector predates usage tracking; restart it with "
-              "',gpuu --stop; ,gpuu --start'.", file=sys.stderr)
+    if gpuu.collector_running(directory) and state.get("usage_version", 0) < 2:
+        print("Warning: the running collector predates %s; restart it with "
+              "',gpuu --stop; ,gpuu --start'." % (
+                  "usage tracking" if state.get("usage_version") is None else "idle-vs-computing tracking"),
+              file=sys.stderr)
 
     focus = set(args.user + ([ME] if args.me else []))
     if not legacy:

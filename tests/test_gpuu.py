@@ -161,6 +161,17 @@ class CollectorTest(unittest.TestCase):
         self.assertAlmostEqual(entry["users"]["alice"], entry["users"]["bob"])
         self.assertAlmostEqual(entry["users"]["alice"] * 2, entry["observed"], places=3)
 
+    def test_usage_separates_computing_from_holding(self):
+        state = {}
+        busy = dict(pid=1, user="alice", start_ticks=1, memory=1, name="job", sm=80)
+        idle = dict(pid=2, user="bob", start_ticks=1, memory=1, name="job", sm=0)
+        unknown = dict(pid=3, user="carol", start_ticks=1, memory=1, name="job", sm=None)
+        gpuu.record_usage(self.directory, state, [dict(device(), processes=[busy, idle, unknown])], 3600.0, 3.0)
+        gpu = state["usage"]["gpus"]["GPU-a"]
+        self.assertEqual(gpu["users"], {"alice": 1.0, "bob": 1.0, "carol": 1.0})
+        self.assertEqual(gpu["measured"], {"alice": 1.0, "bob": 1.0})
+        self.assertEqual(gpu["active"], {"alice": 1.0})
+
     def test_duplicate_collectors_exit_without_replacing_running_one(self):
         self.input([device()])
         first = self.start()

@@ -98,6 +98,25 @@ class SummaryTest(unittest.TestCase):
             gput.render_report(records, gput.recent_day_periods(1, hour + 3600), {'bob'}, [], True)
         self.assertNotIn('GPU 4', output.getvalue())
 
+    def test_held_but_idle_time_is_reported(self):
+        hour = dt.datetime(2026, 11, 11, 9).timestamp()
+        records = {
+            (hour, 'a'): dict(index=1, name='GPU', observed=3600., users={'rsaha': 3600.},
+                              measured={'rsaha': 3600.}, active={'rsaha': 600.}),
+            (hour + 3600, 'a'): dict(index=1, name='GPU', observed=3600., users={'rsaha': 3600.},
+                                     measured={'rsaha': 3600.}, active={'rsaha': 3600.}),
+            # Older history without activity data stays unmarked.
+            (hour - 3600, 'a'): dict(index=1, name='GPU', observed=3600., users={'rsaha': 3600.}),
+        }
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            gput.render_report(records, gput.recent_day_periods(1, hour + 7200), set(), [], True)
+        text = output.getvalue()
+        self.assertIn('Held without computing (SM < 5%): rsaha 0.8 GPU-h', text)
+        row = next(line for line in text.splitlines() if '│' in line)
+        self.assertIn('██○○██', row.replace(' ', ''))
+        self.assertTrue(row.endswith('3.0h idle 0.8h'), row)
+
     def test_every_hour_is_labeled_and_aligned_at_different_widths(self):
         for width, cells in [(60, 1), (80, 2), (120, 3)]:
             with mock.patch.object(gput.shutil, 'get_terminal_size', return_value=os.terminal_size((width, 24))):

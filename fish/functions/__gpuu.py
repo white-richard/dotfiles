@@ -21,6 +21,8 @@ SCRIPT = Path(__file__).resolve()
 UNIT = "gpuu.service"
 IGNORED_USERS = {"root"}  # System daemons (e.g. persistenced, Xorg) aren't real use.
 MAX_GAP = 2.0  # Longer gaps between samples (suspend, stalls) aren't counted as observed.
+ACTIVE_SM = 5  # A process computing at >= this SM % is busy; below it, it only holds the GPU.
+UTIL_STALE = 1.0  # Seconds a per-process SM sample stays valid (the driver samples ~5x/s).
 
 
 class ProcessInfo(ct.Structure):
@@ -33,10 +35,24 @@ class ProcessInfo(ct.Structure):
     ]
 
 
+class UtilizationSample(ct.Structure):
+    # nvmlProcessUtilizationSample_t
+    _fields_ = [
+        ("pid", ct.c_uint),
+        ("timestamp", ct.c_ulonglong),
+        ("sm", ct.c_uint),
+        ("memory", ct.c_uint),
+        ("encoder", ct.c_uint),
+        ("decoder", ct.c_uint),
+    ]
+
+
 class NVML:
     def __init__(self):
         self.lib = ct.CDLL("libnvidia-ml.so.1")
         self.lib.nvmlErrorString.restype = ct.c_char_p
+        # Per-device driver timestamp of the newest SM sample, and each PID's latest reading.
+        self.last_seen, self.utilization = {}, {}
         self.check(self.lib.nvmlInit_v2())
         try:
             count = ct.c_uint()
@@ -82,10 +98,45 @@ class NVML:
             return list(entries[: count.value])
         raise RuntimeError("GPU process list kept changing; retrying")
 
+    def process_utilization(self, handle, uuid):
+        """Return {pid: SM %} for processes computing recently, or None if unsupported."""
+        since = self.last_seen.get(uuid, int((time.time() - UTIL_STALE) * 1e6))
+        count = ct.c_uint(0)
+        result = self.lib.nvmlDeviceGetProcessUtilization(
+            handle, None, ct.byref(count), ct.c_ulonglong(since),
+        )
+        samples = []
+        if result == 7:  # NVML_ERROR_INSUFFICIENT_SIZE reports how many samples are waiting.
+            count = ct.c_uint(count.value + 8)
+            buffer = (UtilizationSample * count.value)()
+            result = self.lib.nvmlDeviceGetProcessUtilization(
+                handle, buffer, ct.byref(count), ct.c_ulonglong(since),
+            )
+            samples = list(buffer[: count.value]) if result == 0 else []
+        if result in (3, 13):  # Uninitialized/unsupported: activity is unknown, not idle.
+            return None
+        if result not in (0, 6, 7):  # 6 = no new samples; 7 = more arrived meanwhile.
+            self.check(result)
+        readings = self.utilization.setdefault(uuid, {})
+        for entry in samples:
+            if entry.timestamp > since:
+                readings[entry.pid] = (entry.timestamp, entry.sm)
+                self.last_seen[uuid] = max(self.last_seen.get(uuid, 0), entry.timestamp)
+        # Idle processes stop producing samples, so stale readings decay to 0%.
+        fresh = time.time() * 1e6 - UTIL_STALE * 1e6
+        for pid, (stamp, _) in list(readings.items()):
+            if stamp < fresh:
+                del readings[pid]
+        return {pid: sm for pid, (_, sm) in readings.items()}
+
     def sample(self):
         devices, identities = [], {}
         for handle, index, uuid, name in self.devices:
             processes = {}
+            try:
+                utilization = self.process_utilization(handle, uuid)
+            except (RuntimeError, AttributeError):
+                utilization = None
             for kind in ("Compute", "Graphics"):
                 for entry in self.processes(handle, kind):
                     if entry.pid not in identities:
@@ -96,6 +147,7 @@ class NVML:
                     )
                     process["kinds"].append(kind.lower())
                     process["memory"] = None if entry.memory == 2**64 - 1 else entry.memory
+                    process["sm"] = None if utilization is None else utilization.get(entry.pid, 0)
             devices.append(
                 dict(
                     index=index,
@@ -194,7 +246,11 @@ def flush_usage(directory, state):
 
 
 def record_usage(directory, state, devices, now, elapsed):
-    """Credit elapsed seconds to each GPU; shared GPUs split time between users."""
+    """Credit elapsed seconds to each GPU; shared GPUs split time between users.
+
+    "users" is time holding the GPU. Where SM utilization was measured, the same share
+    also goes to "measured", and to "active" if any of that user's processes computed.
+    """
     hour = int(now // 3600 * 3600)
     if state.get("usage") and state["usage"]["hour"] != hour:
         flush_usage(directory, state)
@@ -204,10 +260,19 @@ def record_usage(directory, state, devices, now, elapsed):
             device["uuid"],
             dict(index=device["index"], name=device["name"], observed=0.0, users={}),
         )
+        gpu.setdefault("measured", {})
+        gpu.setdefault("active", {})
         gpu["observed"] += elapsed
         users = sorted({process["user"] for process in device["processes"]})
         for user in users:
-            gpu["users"][user] = gpu["users"].get(user, 0.0) + elapsed / len(users)
+            share = elapsed / len(users)
+            gpu["users"][user] = gpu["users"].get(user, 0.0) + share
+            readings = [p.get("sm") for p in device["processes"] if p["user"] == user]
+            if any(sm is None for sm in readings):
+                continue
+            gpu["measured"][user] = gpu["measured"].get(user, 0.0) + share
+            if max(readings) >= ACTIVE_SM:
+                gpu["active"][user] = gpu["active"].get(user, 0.0) + share
 
 
 def collect(directory, factory=NVML):
@@ -223,7 +288,7 @@ def collect(directory, factory=NVML):
             started=time.time(),
             interval=INTERVAL,
             stopped=False,
-            usage_version=1,
+            usage_version=2,
         )
         stopping = False
 
@@ -249,7 +314,11 @@ def collect(directory, factory=NVML):
                     signature = [
                         (
                             d["uuid"],
-                            [(p["pid"], p["start_ticks"], p["user"]) for p in d["processes"]],
+                            [
+                                (p["pid"], p["start_ticks"], p["user"],
+                                 None if p.get("sm") is None else p["sm"] >= ACTIVE_SM)
+                                for p in d["processes"]
+                            ],
                         )
                         for d in devices
                     ]
@@ -433,9 +502,12 @@ def show(directory, status_only=False):
             print("  in use by %s" % users)
             for process in processes:
                 memory = "?" if process["memory"] is None else str(process["memory"] // 2**20)
+                sm = process.get("sm")
+                activity = "sm=?" if sm is None else "sm=%3d%% %s" % (
+                    sm, "busy" if sm >= ACTIVE_SM else "IDLE (holding GPU)")
                 print(
-                    "  %-16s pid=%s  mem=%s MiB  %s"
-                    % (process["user"], process["pid"], memory, process["name"]),
+                    "  %-16s pid=%s  mem=%s MiB  %s  %s"
+                    % (process["user"], process["pid"], memory, activity, process["name"]),
                 )
         else:
             print("  %s" % ("idle" if healthy else "current activity unknown"))
