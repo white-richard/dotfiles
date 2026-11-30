@@ -74,37 +74,45 @@ If yes → <next step>. If no → <next step>.
 - Link only the current output version. Older `_vN` folders stay on disk, unmentioned.
 - Keep final model weights, if any. Resume state from finished runs can be deleted.
 
-## RESULTS.md
+## README.md, RESULTS.md and NOTES.md
 
-`RESULTS.md` next to the README is where I look at results; I should never need to open the output
-files. Reader: me coming back cold, or my advisor. It must make sense without the plan open.
+I form my own interpretation before seeing yours. Three files per experiment, with no separate
+CLAUDE.md or interp/ folder:
+
+- `README.md`: the plan only: question, design, criteria, predictions. No results, no interpretation,
+  not even an outcome line. Predictions and hypotheses are never reworded after the run.
+- `RESULTS.md`: facts only (below).
+- `NOTES.md`: interpretation. First section `## User`, mine; leave a one-line placeholder when the file
+  is new and never edit my text. Below it `## Claude`, yours, including the drafted RESEARCH.md edit.
+
+`RESULTS.md` is where I look at results; I should never need to open the output files. Reader: me
+coming back cold, or my advisor. It must make sense without the plan open.
 
 Order:
 
 1. Verdict block, exactly:
    ```
-   Answer: <one plain sentence>
-   Prediction: held / failed / surprise
-   Changes RESEARCH.md: <belief and new confidence, or new open question>
+   Pre-set test: met / not met (the criterion in words, with the numbers)
+   Prediction: held / failed, one line per prediction
    ```
-2. Why: 3-5 short bullets in plain words, each with the one number that supports it.
+2. One line per pre-set criterion: met or not met, with the numbers.
 3. One section per question. Each has at most one figure and one small table (no more than about
-   5 columns), then one or two sentences on what it shows. Embed each figure
-   (`![](<outputs>/...)`) with `Read:` (axes, encodings) and `Shows:` (takeaway).
-4. Pre-set test: the success criterion in words, and pass or fail.
-5. Side findings, if any, one or two sentences each.
-6. Links: README, code, config, and the full CSV tables.
+   5 columns). Embed each figure (`![](<outputs>/...)`) with a plain caption: `Read:` (axes,
+   encodings) and the plotted quantity. No takeaway line.
+4. Side findings, if any, as numbers, one sentence each.
+5. Links: README, NOTES, code, config, and the full CSV tables.
 
 Rules:
 
+- Facts only. No why, mechanism, reading of the outcome, or recommendation; those go in NOTES.md.
 - About 60 lines. Full tables go in CSVs and are linked, not pasted.
 - No internal codes (C1, J, gate, cell, arm ids) unless defined in words where first used.
 - Sentences under about 30 words. Round to the precision that matters (3 decimals for AUROC).
 - Status words: pass, fail, partial, not run. No emojis, bold or italics.
 - Every number in RESULTS.md must be in an output file.
 
-Draft the verdict and the RESEARCH.md edit from the results; I confirm both. If the result fills an
-evidence slot in the outline, link it there.
+If the result fills an evidence slot in the outline, link it there once I have confirmed the
+interpretation.
 
 ## Writing
 
