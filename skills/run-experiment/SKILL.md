@@ -83,7 +83,7 @@ CLAUDE.md or interp/ folder:
   not even an outcome line. Predictions and hypotheses are never reworded after the run.
 - `RESULTS.md`: facts only (below).
 - `NOTES.md`: interpretation. First section `## User`, mine; leave a one-line placeholder when the file
-  is new and never edit my text. Below it `## Claude`, yours, including the drafted RESEARCH.md edit.
+  is new and never edit my text. Below it `## Agent`, yours, including the drafted RESEARCH.md edit.
 
 `RESULTS.md` is where I look at results; I should never need to open the output files. Reader: me
 coming back cold, or my advisor. It must make sense without the plan open.
