@@ -1,119 +1,69 @@
 ---
 name: run-experiment
-description: Use when planning, configuring, launching, resuming or summarizing a research experiment, reproducing published work, or writing an experiment's README, TOML config, launcher, figures or tables.
+description: Use when planning, configuring, launching, resuming or summarizing a research experiment, reproducing published work, or writing an experiment's README, config, launcher, report or figures.
 ---
 
 # Running experiments
 
-**I must be able to run, debug and interpret any experiment without the agent.** If this repository
-already has an experiment runner, use it and apply these rules through it rather than writing a
-second launcher.
+Goal: I must be able to run, debug and interpret any experiment without the agent. After one read of RESULTS.md, I can state each result in a sentence, and every result number on the page was written by code, not by an agent. When unsure, choose the simpler option.
+A quick look that is not evidence for a claim is a probe (`probe` skill).
+If the repository already has a runner or tracker, use it rather than building a second one.
 
-Use this only when the result will be evidence for a claim. A quick check is a probe (`probe` skill).
+## 1. Plan: README.md
 
-## Question gate
-
-Before any code, the README opens with this block. I write the prediction; never fill it in for me.
-If I haven't written it, ask. If both outcomes lead to the same next step, say so and stop.
+Write the plan in the README first.
+Each question gets its own block, numbered Q1, Q2, ... The README opens with them. I write the predictions; if one is empty, ask.
 
 ```
-Serves: <open question or claim in RESEARCH.md>
-I predict: <one line, rough confidence>
+Question: <one plain question with a yes/no answer>
+Serves: <item in RESEARCH.md>
+I predict: <mine, with rough confidence>
+Pass if: <the criteria in words, one line each, with their thresholds>
 If yes → <next step>. If no → <next step>.
+Shows: <the figures and tables that answer it; for a plot, x, y and what "yes" looks like>
 ```
 
-## Before the run
+Then Design: what is fixed and what varies, at most 10 plain lines.
+Settings live in `config.toml`, each with a comment on where it comes from (paper, authors' code, or our reason).
+When reproducing published work, compare against both the paper and the authors' code, and list every difference in the README. Don't add choices neither makes without a stated reason.
+When methods are compared, ask me how to tune them fairly.
+Never reword the README after results; later additions are dated and labelled post hoc.
 
-- Write the plan and README first: the question, what is fixed and what is varied, the commands,
-  the expected runtime and the success criteria.
-- List the planned figures and tables: what each shows, its axes or rows and columns, and the
-  question it answers. This is the minimum; more can be added after the run.
-- When reproducing published work, compare against both the paper and the authors' code, and list
-  every difference in the README. Don't add choices neither makes without a stated reason.
-- When methods are compared, ask me how to tune them fairly.
-- Confirm the exact launch command with me before starting a long run.
+## 2. Code: run.py and report.py
 
-## The config file
+- `run.py` runs top to bottom from `config.toml`, fails on missing or unknown keys, and writes one
+  directory per run under `out/` with its config, git commit, input hashes and a metrics CSV.
+  Finished runs are skipped, so rerunning resumes.
+- `report.py` reads only `out/` and writes `RESULTS.md` and the figures. Every number and every
+  pass/fail word on the page is printed by code. No agent types a number into a markdown file.
+  Rerunning `report.py` is the only way the page changes.
+- A test runs `report.py` on a tiny fixture and checks the pass/fail logic.
+- If the repo has MLflow, log each run's params, metrics and figure there so I can compare runs
+  in the UI. Disk stays the source of truth; MLflow is a view that can be rebuilt. Link to
+  MLFlow's URL where applicable.
 
-- One TOML file per experiment, next to its launcher, holds every setting. Change settings there,
-  not in code. Group it into tables by purpose, e.g. `[inputs]`, `[data]`, `[run]`, `[criteria]`,
-  and the published values being compared against.
-- If the repository's runner fixes the config format, keep its format and put the remaining settings
-  and success criteria at the top of the script instead.
-- A short comment on each value says where it comes from: the paper (page or figure), the authors'
-  code, or our own choice with the reason.
-- Pin every input file by path and sha256; a `check` stage verifies them before anything runs.
-- Success criteria live in the file as numbers, written before any run.
-- Code reads only the keys the file defines and fails on missing or unknown keys. No defaults
-  hidden in code.
-- The launcher expands the file into a `plan.csv` with one row per run and its exact command.
-  Compare the plan against the recorded snapshot on resume. If it differs, stop and say to use a
-  fresh stage directory.
+## 3. Review and launch
 
-## The launcher
+- Smoke run, then an independent review (another agent, preferably another provider) of `run.py`,
+  `report.py` and the smoke page. It reviews code and outputs, not prose. Fix findings first.
+- Confirm the exact launch command with me before a long run.
 
-- One readable launcher per experiment, with named stages. Finished runs are skipped, so a rerun
-  resumes. Devices can be added or removed while a stage runs.
-- For new tta-mammo Python launchers, call `launch.freeze(..., stage_root=root)` before loading the
-  protocol or expanding a persisted plan. Keep the stage root under the main repo's
-  `experiments/<name>/out/`. Resume from its `snapshot.json` and keep the referenced snapshot worktree.
-- Each run directory records its settings, code version, input hashes and hardware.
-- Error messages say what went wrong and what to do next.
-- The launcher builds the planned figures and tables from the run directories; rerunning the
-  summarize stage rebuilds them.
-- If the project uses an experiment tracker, the launcher syncs results to it without being asked:
-  in the background as runs finish and once more when a stage ends; one tracker run per run
-  directory plus a summary run per stage with the figures and tables. A failed sync keeps results
-  on disk, prints the command that redoes it, and makes the stage exit non-zero.
+## 4. RESULTS.md, generated
 
-## Results on disk
+1. Per question, one line per criterion: `Q1 <criterion>. Observed <value>. Result: pass / fail.`
+2. A short definition of any metric other than AUROC, sensitivity and FPR: what it is and what
+   large, small, 0 or 1 mean.
+3. One section per question, repeating its question, then the figures and tables planned for it,
+   the main one first. Figure captions say only how to read them (axes, colours).
+4. Secondary readouts under their own heading, also generated.
+5. Links to README, NOTES, config and the CSVs.
 
-- The results directory on disk is the only source of truth. The tracker mirrors it; nothing reads
-  results back from the tracker.
-- The README explains every output column and how to view the results.
-- Link only the current output version. Older `_vN` folders stay on disk, unmentioned.
-- Keep final model weights, if any. Resume state from finished runs can be deleted.
+No interpretation, no mechanism, no recommendation.
 
-## README.md, RESULTS.md and NOTES.md
+## 5. NOTES.md
 
-I form my own interpretation before seeing yours. Three files per experiment, with no separate
-CLAUDE.md or interp/ folder:
+`## User` first. I write it after reading RESULTS.md and before reading yours.
+Then `## Agent`: your reading, what failed and why, and a drafted RESEARCH.md edit.
 
-- `README.md`: the plan only: question, design, criteria, predictions. No results, no interpretation,
-  not even an outcome line. Predictions and hypotheses are never reworded after the run.
-- `RESULTS.md`: facts only (below).
-- `NOTES.md`: interpretation. First section `## User`, mine; leave a one-line placeholder when the file
-  is new and never edit my text. Below it `## Agent`, yours, including the drafted RESEARCH.md edit.
-
-`RESULTS.md` is where I look at results; I should never need to open the output files. Reader: me
-coming back cold, or my advisor. It must make sense without the plan open.
-
-Order:
-
-1. Verdict block, exactly:
-   ```
-   Pre-set test: met / not met (the criterion in words, with the numbers)
-   Prediction: held / failed, one line per prediction
-   ```
-2. One line per pre-set criterion: met or not met, with the numbers.
-3. One section per question. Each has at most one figure and one small table (no more than about
-   5 columns). Embed each figure (`![](<outputs>/...)`) with a plain caption: `Read:` (axes,
-   encodings) and the plotted quantity. No takeaway line.
-4. Side findings, if any, as numbers, one sentence each.
-5. Links: README, NOTES, code, config, and the full CSV tables.
-
-Rules:
-
-- Facts only. No why, mechanism, reading of the outcome, or recommendation; those go in NOTES.md.
-- About 60 lines. Full tables go in CSVs and are linked, not pasted.
-- No internal codes (C1, J, gate, cell, arm ids) unless defined in words where first used.
-- Sentences under about 30 words. Round to the precision that matters (3 decimals for AUROC).
-- Status words: pass, fail, partial, not run. No emojis, bold or italics.
-- Every number in RESULTS.md must be in an output file.
-
-If the result fills an evidence slot in the outline, link it there once I have confirmed the
-interpretation.
-
-## Writing
-
-Keep READMEs short: the answer first, then only what I need to check it.
+Writing: short sentences, plain words, status words (pass, fail, partial, not run), no emojis,
+bold or italics.
