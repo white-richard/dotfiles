@@ -20,7 +20,7 @@ Serves: <item in RESEARCH.md>
 I predict: <mine, with rough confidence>
 Pass if: <the criteria in words, one line each, with their thresholds>
 If yes → <next step>. If no → <next step>.
-Shows: <the figures and tables that answer it; for a plot, x, y and what "yes" looks like>
+Shows: <the figure that answers it: x, y, and what "yes" looks like>
 ```
 
 Then Design: what is fixed and what varies, at most 10 plain lines.
@@ -53,9 +53,11 @@ Never reword the README after results; later additions are dated and labelled po
 1. Per question, one line per criterion: `Q1 <criterion>. Observed <value>. Result: pass / fail.`
 2. A short definition of any metric other than AUROC, sensitivity and FPR: what it is and what
    large, small, 0 or 1 mean.
-3. One section per question, repeating its question, then the figures and tables planned for it,
-   the main one first. Figure captions say only how to read them (axes, colours).
-4. Secondary readouts under their own heading, also generated.
+3. One section per question: the question, a `Read:` line (axes and markers only), the figure,
+   then a link to its CSV. Prefer figures to tables; use a table only for what a figure can't show.
+   For comparisons across runs, a dot plot works well: methods as rows, one dot per draw, filled
+   when the interval excludes zero, and a line at no effect.
+4. Secondary readouts under their own heading, also generated, figures first as in 3.
 5. Links to README, NOTES, config and the CSVs.
 
 No interpretation, no mechanism, no recommendation.
