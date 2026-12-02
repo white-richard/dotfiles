@@ -65,7 +65,7 @@ No interpretation, no mechanism, no recommendation.
 ## 5. NOTES.md
 
 `## User` first. I write it after reading RESULTS.md and before reading yours.
-Then `## Agent`: your reading, what failed and why, and a drafted RESEARCH.md edit.
+Then `## Agent`: your reading and what failed and why. Never edit or draft edits to RESEARCH.md; only I change it.
 
 Writing: short sentences, plain words, status words (pass, fail, partial, not run), no emojis,
 bold or italics.
