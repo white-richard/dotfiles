@@ -1,16 +1,8 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(git commit *)"
-    ],
-    "deny": [
-      "Read(./secrets/**)",
-      "Bash(git push *)"
-    ],
-    "ask": [
-      "Read(./.env.*)",
-      "Bash(dangerouslyDisableSandbox:true)"
-    ],
+    "allow": ["Bash(git commit *)"],
+    "deny": ["Read(./secrets/**)", "Bash(git push *)"],
+    "ask": ["Read(./.env.*)", "Bash(dangerouslyDisableSandbox:true)"],
     "defaultMode": "auto"
   },
   "model": "opus",
@@ -35,7 +27,7 @@
     },
     "claude-opus-5-5": {
       "effortLevel": "medium",
-      "autoCompactWindow": "auto"
+      "autoCompactWindow": 400000
     },
     "claude-fable-5-1": {
       "effortLevel": "high",
@@ -60,7 +52,7 @@
       "autoCompactWindow": "auto"
     }
   },
-  "autoCompactWindow": 175000,
+  "autoCompactWindow": 400000,
   "theme": "light-daltonized",
   "editorMode": "vim",
   "autoMode": {
