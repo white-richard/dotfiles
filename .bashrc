@@ -73,3 +73,5 @@ export PATH="$HOME/.local/share/fnm:$PATH"
 if command -v fnm >/dev/null 2>&1; then
     eval "$(fnm env --use-on-cd --shell bash)"
 fi
+
+export PATH="$HOME/.code/genesis-agent/.runtime/ocr/bin:$PATH"
