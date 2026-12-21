@@ -163,6 +163,17 @@
           ]
         }
       ]
+    },
+    {
+      "host": "spark",
+      "args": [],
+      "projects": [
+        {
+          "paths": [
+            "/home/genesis101/.code/genesis-agent"
+          ]
+        }
+      ]
     }
   ],
   "telemetry": {
