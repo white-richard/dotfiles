@@ -1,11 +1,15 @@
 {
   "permissions": {
     "allow": ["Bash(git commit *)"],
-    "deny": ["Read(./secrets/**)", "Bash(git push *)"],
-    "ask": ["Read(./.env.*)", "Bash(dangerouslyDisableSandbox:true)"],
+    "deny": ["Read(./secrets/**)"],
+    "ask": [
+      "Read(./.env.*)",
+      "Bash(dangerouslyDisableSandbox:true)",
+      "Bash(git push *)"
+    ],
     "defaultMode": "auto"
   },
-  "model": "opus",
+  "model": "sonnet",
   "worktree": {
     "baseRef": "fresh"
   },
@@ -27,7 +31,7 @@
     },
     "claude-opus-5-5": {
       "effortLevel": "medium",
-      "autoCompactWindow": 400000
+      "autoCompactWindow": "auto"
     },
     "claude-fable-5-1": {
       "effortLevel": "high",
