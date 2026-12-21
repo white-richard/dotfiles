@@ -9,6 +9,7 @@
     ],
     "defaultMode": "auto"
   },
+  "env": { "BASH_MAX_TIMEOUT_MS": "28800000" },
   "model": "sonnet",
   "worktree": {
     "baseRef": "fresh"
