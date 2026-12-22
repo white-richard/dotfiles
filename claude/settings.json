@@ -1,7 +1,14 @@
 {
+  "env": {
+    "BASH_MAX_TIMEOUT_MS": "43200000"
+  },
   "permissions": {
-    "allow": ["Bash(git commit *)"],
-    "deny": ["Read(./secrets/**)"],
+    "allow": [
+      "Bash(git commit *)"
+    ],
+    "deny": [
+      "Read(./secrets/**)"
+    ],
     "ask": [
       "Read(./.env.*)",
       "Bash(dangerouslyDisableSandbox:true)",
@@ -9,7 +16,6 @@
     ],
     "defaultMode": "auto"
   },
-  "env": { "BASH_MAX_TIMEOUT_MS": "28800000" },
   "model": "sonnet",
   "worktree": {
     "baseRef": "fresh"
@@ -55,6 +61,9 @@
     },
     "claude-opus-4-7": {
       "autoCompactWindow": "auto"
+    },
+    "local/qwen4": {
+      "effortLevel": "medium"
     }
   },
   "autoCompactWindow": 400000,
