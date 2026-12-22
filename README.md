@@ -8,7 +8,17 @@ A collection of configs I've found useful.
 ./install.fish
 ```
 
-This symlinks each config directory into `~/.config/`.
+This symlinks each config directory into `~/.config/`. Some skills live in a
+submodule, so on a new machine run `git submodule update --init` first.
+
+Each run prints what it did and exits 1 if anything failed:
+
+| Mark | Meaning                                         |
+| ---- | ----------------------------------------------- |
+| `✓`  | already up to date                              |
+| `+`  | changed                                         |
+| `-`  | skipped, with the reason                        |
+| `✗`  | failed; the reason is under "Failed" at the end |
 
 ## Shared Skills
 
