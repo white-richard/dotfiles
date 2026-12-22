@@ -180,6 +180,10 @@ function link_configs
     for app in $APPS
         link_items "$DOTFILES_DIR/$app" "$CONFIG_DIR/$app" $app
     end
+    # Ghostty cannot check the OS itself, so its config loads os.conf
+    set -l os linux
+    test (uname) = Darwin; and set os macos
+    link "$DOTFILES_DIR/ghostty/$os.conf" "$CONFIG_DIR/ghostty/os.conf" ghostty/os.conf
     link_items "$DOTFILES_DIR/claude" "$CLAUDE_DIR" claude skills
     run_step "codex status line" python3 "$DOTFILES_DIR/scripts/codex_status_line.py"
 end
