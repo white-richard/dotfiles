@@ -2,52 +2,55 @@
 function fish_greeting
 end
 
-# Readline colors
-set -g fish_color_autosuggestion 555 yellow
-set -g fish_color_command 5f87d7
-set -g fish_color_comment 808080
-set -g fish_color_cwd 87af5f
-set -g fish_color_cwd_root 5f0000
-set -g fish_color_error 870000 --bold
-set -g fish_color_escape af5f5f
-set -g fish_color_history_current 87afd7
-set -g fish_color_host 5f87af
-set -g fish_color_match d7d7d7 --background=303030
+# Colors
+# Named colors come from the terminal palette, so they stay readable when
+# Ghostty switches between Gruvbox Light and Dark, also over ssh and in tmux.
+set -g fish_color_autosuggestion brblack
+set -g fish_color_builtin brmagenta
+set -g fish_color_command brblue --bold
+set -g fish_color_comment brblack --italics
+set -g fish_color_cwd brgreen
+set -g fish_color_cwd_root brred
+set -g fish_color_end bryellow
+set -g fish_color_error brred --underline=curly
+set -g fish_color_escape brmagenta
+set -g fish_color_function brcyan --bold
+set -g fish_color_history_current --bold
+set -g fish_color_host brblue
+set -g fish_color_keyword brred
 set -g fish_color_normal normal
-set -g fish_color_operator d7d7d7
-set -g fish_color_param 5f87af
-set -g fish_color_quote d7af5f
-set -g fish_color_redirection normal
+set -g fish_color_operator bryellow
+set -g fish_color_option brcyan
+set -g fish_color_param normal
+set -g fish_color_quote brgreen
+set -g fish_color_redirection bryellow
 set -g fish_color_search_match --background=purple
-set -g fish_color_status 5f0000
-set -g fish_color_user 5f875f
-set -g fish_color_valid_path --underline
-
-set -g fish_color_dimmed 555
-set -g fish_color_separator 999
+set -g fish_color_status brred
+set -g fish_color_user brgreen
+set -g fish_color_valid_path --underline=dotted
 
 # Git prompt status
 set -g __fish_git_prompt_showdirtystate 'yes'
 set -g __fish_git_prompt_showupstream auto
-set -g pure_git_untracked_dirty false
-
-# prompt (lucid)
-set -g lucid_prompt_symbol_error_color red
 
 # Status chars
 set __fish_git_prompt_char_upstream_equal ''
 set __fish_git_prompt_char_upstream_ahead '↑'
 set __fish_git_prompt_char_upstream_behind '↓'
-set __fish_git_prompt_color_branch yellow
-set __fish_git_prompt_color_dirtystate 'red'
-set __fish_git_prompt_color_upstream_ahead ffb90f
-set __fish_git_prompt_color_upstream_behind blue
+set __fish_git_prompt_color_branch bryellow
+set __fish_git_prompt_color_dirtystate brred
+set __fish_git_prompt_color_upstream_ahead bryellow
+set __fish_git_prompt_color_upstream_behind brblue
 
 # Pager colors
 set -g fish_pager_color_completion normal
-set -g fish_pager_color_description 555 yellow
-set -g fish_pager_color_prefix cyan
-set -g fish_pager_color_progress cyan
+set -g fish_pager_color_description brblack
+set -g fish_pager_color_prefix brcyan --bold
+set -g fish_pager_color_progress brcyan
+
+# Prompt: collapse old prompts to one line. fish_prompt shows the venv itself.
+set -g fish_transient_prompt 1
+set -g VIRTUAL_ENV_DISABLE_PROMPT 1
 
 
 fish_add_path "$HOME/.local/bin"
@@ -133,6 +136,45 @@ set -gx CUDA_DEVICE_ORDER PCI_BUS_ID
 if status is-interactive
     # Vim
     fish_vi_key_bindings
+
+    # Abbreviations expand as you type, so history keeps the real command
+    abbr -a gs git status
+    abbr -a gd git diff
+    abbr -a gw --set-cursor 'git wave "%"'
+    abbr -a gc --set-cursor 'git commit -m "%"'
+    abbr -a lg lazygit
+    abbr -a rs rsync -varzPc
+    abbr -a co --command git checkout
+    abbr -a pi --command uv 'pip install'
+    abbr -a L --position anywhere --set-cursor '% | less'
+    abbr -a dotdot --regex '^\.\.+$' --function __abbr_dots
+    abbr -a !! --position anywhere --function __abbr_last_command
+
+    # Not installed on every machine
+    if command -q eza
+        abbr -a ls eza
+        abbr -a ll eza -la --git
+        abbr -a lt eza --tree --level=2
+    end
+    command -q bat; and abbr -a cat bat
+    command -q delta; and set -gx GIT_PAGER delta
+
+    # Alt+A: turn a plain-English line into a command, without running it
+    if command -q claude
+        bind -M insert alt-a __ask_claude
+        bind -M default alt-a __ask_claude
+    end
+
+    # Close brackets and quotes
+    test -f $__fish_config_dir/autopair.fish; and source $__fish_config_dir/autopair.fish
+
+    # Desktop notification when a long command ends. Ghostty hides it while the
+    # pane is focused.
+    set -g notify_after_ms 30000
+    set -g notify_skip nvim vim vinh ssh tmux less man bat lazygit claude codex python python3 fish
+    function __notify_done --on-event fish_postexec
+        __notify_long_command $status $CMD_DURATION "$argv[1]"
+    end
 
     # VS Code shell integration
     if test "$TERM_PROGRAM" = "vscode"; and command -q code
