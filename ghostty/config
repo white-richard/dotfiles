@@ -44,17 +44,35 @@
 
 # font-family = "IBM Plex Mono"
 theme = light:"Gruvbox Light",dark:"Gruvbox Dark"
+# Build colors 16-255 from the theme
+palette-generate = true
 font-size = 16
 font-thicken = true
 
 copy-on-select = clipboard
 mouse-hide-while-typing = true
 cursor-style = block
-shell-integration-features = no-cursor,sudo,title
+shell-integration-features = no-cursor,sudo,title,ssh-env,ssh-terminfo
 shell-integration = fish
 # All windows are the same instance
 gtk-single-instance = true
 
-# Per OS settings
-config-file = ?macos.conf
-config-file = ?linux.conf
+# Cursor trail on long jumps
+custom-shader = shaders/cursor_warp.glsl
+
+window-padding-x = 8
+window-padding-y = 6
+window-padding-balance = true
+# Keep the zoom when moving to another split
+split-preserve-zoom = navigation
+undo-timeout = 30s
+# Never draw text in the same color as its background
+minimum-contrast = 1.1
+
+# Command palette entries type into the current shell
+command-palette-entry = title:"Lazygit",action:"text:lazygit\\r"
+
+# install.fish links os.conf to macos.conf or linux.conf
+config-file = ?~/.config/ghostty/os.conf
+# Not in git, for example ssh hosts
+config-file = ?~/.config/ghostty/local.conf
