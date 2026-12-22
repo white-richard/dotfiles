@@ -21,7 +21,8 @@ set LOCAL_BIN "$HOME/.local/bin"
 set SHARED_TOOLS shfmt stylua prettier ruff
 
 # Each step has its own exit code so a failure can be named.
-set REMOTE_CMD "cd ~/.dotfiles || exit 10; git pull || exit 11; git submodule update --init || exit 12; fish install.fish"
+# ssh commands skip the PATH setup in .bashrc, so add ~/.local/bin, where fish may live.
+set REMOTE_CMD "cd ~/.dotfiles || exit 10; git pull || exit 11; git submodule update --init || exit 12; PATH=\"\$HOME/.local/bin:\$PATH\" fish install.fish"
 
 # --- Reporting ---
 
