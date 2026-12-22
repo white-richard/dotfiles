@@ -20,6 +20,13 @@ set MASON_BIN "$HOME/.local/share/nvim/mason/bin"
 set LOCAL_BIN "$HOME/.local/bin"
 set SHARED_TOOLS shfmt stylua prettier ruff
 
+# Shell tools config.fish uses: command, Homebrew name, Linux x86_64 release, its sha256.
+# The Linux builds are static and go in LOCAL_BIN, so they need no root.
+set SHELL_TOOLS \
+    "eza eza eza-community/eza/releases/download/v0.23.5/eza_x86_64-unknown-linux-musl.tar.gz e06eebab74b73d6b7d51a796a353824b001bea82df077706382e100815d28904" \
+    "bat bat sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz 350b244087c555d316f82c3c2ee45e3273b4dac2530890be892452eb8aa3d22c" \
+    "delta git-delta dandavison/delta/releases/download/0.25.0/delta-0.25.0-x86_64-unknown-linux-musl.tar.gz 40a419159a6edcc8f8e23cdb68c7cbc6bb3648410e3d0261f680894ce57e9960"
+
 # Each step has its own exit code so a failure can be named.
 # ssh commands skip the PATH setup in .bashrc, so add ~/.local/bin, where fish may live.
 set REMOTE_CMD "cd ~/.dotfiles || exit 10; git pull || exit 11; git submodule update --init || exit 12; PATH=\"\$HOME/.local/bin:\$PATH\" fish install.fish"
@@ -191,6 +198,48 @@ function link_formatters
     end
 end
 
+# Download a release archive, check it, and put its binary in LOCAL_BIN
+function install_release --argument-names tool url sha256
+    set -l archive (mktemp)
+    set -l error (curl -fsSL --retry 2 -o $archive "$url" 2>&1)
+    if test $status -ne 0
+        failed $tool "download failed: $error[-1]"
+    else if test (sha256sum $archive | string split -f1 ' ') != "$sha256"
+        failed $tool "checksum does not match ($url)"
+    else
+        # Rename into place, so a failed extract never leaves a broken command
+        set -l new "$LOCAL_BIN/.$tool.new"
+        mkdir -p "$LOCAL_BIN"
+        tar -xzOf $archive --wildcards "*/$tool" >$new; and chmod 755 $new; and $new --version >/dev/null; and mv -f $new "$LOCAL_BIN/$tool"
+        and changed $tool
+        or failed $tool "could not extract a working binary"
+    end
+    rm $archive
+end
+
+# Install missing shell tools. Ones already on PATH are left alone.
+function install_tools
+    for entry in $SHELL_TOOLS
+        set -l fields (string split ' ' -- $entry)
+        set -l tool $fields[1]
+        if command -q $tool
+            set -g UNCHANGED (math $UNCHANGED + 1)
+        else if test (uname) = Darwin
+            if not command -q brew
+                skipped $tool "Homebrew is not installed"
+            else if set -l output (brew install $fields[2] 2>&1)
+                changed $tool
+            else
+                failed $tool "$output[-1]"
+            end
+        else if test (uname -m) = x86_64
+            install_release $tool "https://github.com/$fields[3]" $fields[4]
+        else
+            skipped $tool "no build listed for "(uname -m)
+        end
+    end
+end
+
 # Install automatic syncing with real files for iCloud.
 function sync_obsidian
     run_step "obsidian sync" python3 "$DOTFILES_DIR/scripts/obsidian_sync.py" --install
@@ -255,6 +304,7 @@ set -q _flag_s; and finish
 
 section Configs link_configs
 section Formatters link_formatters
+section Tools install_tools
 if test (uname) = Darwin
     section macOS set_macos_defaults
     set -q OBSIDIAN_VAULTS[1]; and section Obsidian sync_obsidian

@@ -11,6 +11,10 @@ A collection of configs I've found useful.
 This symlinks each config directory into `~/.config/`. Some skills live in a
 submodule, so on a new machine run `git submodule update --init` first.
 
+It also installs `eza`, `bat` and `delta` if they are missing: with Homebrew on
+macOS, or as static binaries in `~/.local/bin` on x86_64 Linux. To update the
+Linux versions, change `SHELL_TOOLS` in `install.fish`.
+
 Each run prints what it did and exits 1 if anything failed:
 
 | Mark | Meaning                                         |
