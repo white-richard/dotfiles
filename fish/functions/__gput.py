@@ -554,6 +554,11 @@ def render_report(records, periods, focus, indices, no_color=False):
     label_width = max(9, min(18, max((len(user) + 2 for user in users), default=9)))
     columns = shutil.get_terminal_size().columns
     for i, (day, _begin, end) in enumerate(periods):
+        rows = [totals[uuid][i] for uuid in gpus]
+        if not any(row["users"].get(user, 0) > 0 for row in rows for user in users):
+            recorded = any(row["observed"] > 0 for row in rows)
+            print("\n%s  %s" % (day.isoformat(), "no GPU use" if recorded else "no data"))
+            continue
         slots = hour_periods(day, local_epoch(day + dt.timedelta(days=1)))
         cells = next(size for size in (3, 2, 1)
                      if size == 1 or label_width + len(slots) * size + 17 <= columns)
@@ -641,13 +646,8 @@ def main():
     try:
         gpuu.ensure_running(directory)
     except (OSError, RuntimeError) as error:
-        print("Warning: collector not running (%s); showing recorded history." % error, file=sys.stderr)
+        print("Warning: no up-to-date collector (%s); showing recorded history." % error, file=sys.stderr)
     state = gpuu.read_state(directory)
-    if gpuu.collector_running(directory) and state.get("usage_version", 0) < 2:
-        print("Warning: the running collector predates %s; restart it with "
-              "',gpuu --stop; ,gpuu --start'." % (
-                  "usage tracking" if state.get("usage_version") is None else "idle-vs-computing tracking"),
-              file=sys.stderr)
 
     focus = set(args.user + ([ME] if args.me else []))
     if not legacy:

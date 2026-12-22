@@ -98,6 +98,20 @@ class SummaryTest(unittest.TestCase):
             gput.render_report(records, gput.recent_day_periods(1, hour + 3600), {'bob'}, [], True)
         self.assertNotIn('GPU 4', output.getvalue())
 
+    def test_days_without_activity_take_one_line(self):
+        hour = dt.datetime(2026, 11, 11, 9).timestamp()
+        records = {
+            (hour, 'a'): dict(index=0, name='GPU', observed=3600., users={'alice': 1800.}),
+            (hour - 86400, 'a'): dict(index=0, name='GPU', observed=3600., users={}),
+        }
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            gput.render_report(records, gput.recent_day_periods(3, hour + 3600), set(), [], True)
+        lines = output.getvalue().splitlines()
+        self.assertIn('2026-11-09  no data', lines)
+        self.assertIn('2026-11-10  no GPU use', lines)
+        self.assertIn('2026-11-11  local time', lines)
+
     def test_held_but_idle_time_is_reported(self):
         hour = dt.datetime(2026, 11, 11, 9).timestamp()
         records = {

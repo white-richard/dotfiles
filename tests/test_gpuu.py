@@ -1,6 +1,7 @@
 """Run with: python3 -m unittest discover -s tests -p test_gpuu.py"""
 
 import contextlib
+import ctypes
 import importlib.util
 import io
 import json
@@ -11,6 +12,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "fish/functions/__gpuu.py"
 spec = importlib.util.spec_from_file_location("gpuu", SCRIPT)
@@ -192,7 +194,89 @@ class CollectorTest(unittest.TestCase):
         identity = gpuu.process_identity(os.getpid())
         self.assertEqual(identity["user"], pwd.getpwuid(os.getuid()).pw_name)
         self.assertGreater(identity["start_ticks"], 0)
-        self.assertEqual(gpuu.process_identity(999999999)["user"], "?")
+        self.assertIsNone(gpuu.process_identity(999999999))
+
+    def test_unreadable_but_live_process_is_kept_as_unknown(self):
+        with mock.patch("builtins.open", side_effect=FileNotFoundError):  # /proc hidepid
+            self.assertEqual(gpuu.process_identity(os.getpid())["user"], "?")
+
+    def test_collector_running_older_code_is_restarted(self):
+        running = mock.Mock(return_value=True)
+        states = [dict(code="older"), dict(code=gpuu.CODE, stopped=False, updated=time.time())]
+        with (mock.patch.object(gpuu, "collector_running", running),
+              mock.patch.object(gpuu, "read_state", side_effect=states),
+              mock.patch.object(gpuu, "preflight"),
+              mock.patch.object(gpuu, "managed_service_exists", return_value=False),
+              mock.patch.object(gpuu, "stop_collector") as stop,
+              mock.patch.object(gpuu.subprocess, "Popen") as launch):
+            gpuu.ensure_running(self.directory)
+        stop.assert_called_once_with(self.directory)
+        launch.assert_called_once()
+
+    def test_collector_running_current_code_is_left_alone(self):
+        self.input([device()])
+        self.start()
+        self.wait_for(lambda s: s["devices"])
+        with mock.patch.object(gpuu, "stop_collector") as stop:
+            gpuu.ensure_running(self.directory)
+        stop.assert_not_called()
+
+
+class FakeDriver:
+    """NVML entry points returning fixed process lists and utilization samples."""
+
+    def __init__(self):
+        self.compute, self.graphics, self.samples = [], [], []
+
+    def fill(self, pids, count, entries):
+        for i, pid in enumerate(pids):
+            entries[i].pid = pid
+        count._obj.value = len(pids)
+        return 0
+
+    def nvmlDeviceGetComputeRunningProcesses_v3(self, handle, count, entries):
+        return self.fill(self.compute, count, entries)
+
+    def nvmlDeviceGetGraphicsRunningProcesses_v3(self, handle, count, entries):
+        return self.fill(self.graphics, count, entries)
+
+    def nvmlDeviceGetProcessUtilization(self, handle, buffer, count, since):
+        if buffer is None:
+            count._obj.value = len(self.samples)
+            return 7 if self.samples else 6
+        for i, (pid, timestamp, sm) in enumerate(self.samples):
+            buffer[i].pid, buffer[i].timestamp, buffer[i].sm = pid, timestamp, sm
+        count._obj.value = len(self.samples)
+        return 0
+
+
+class NVMLTest(unittest.TestCase):
+    def setUp(self):
+        self.nvml = gpuu.NVML.__new__(gpuu.NVML)
+        self.nvml.lib = self.driver = FakeDriver()
+        self.nvml.readings = {}
+        self.nvml.devices = [(ctypes.c_void_p(), 0, "GPU-a", "Test GPU")]
+
+    def test_only_compute_processes_count_as_use(self):
+        me, desktop = os.getpid(), os.getppid()
+        self.driver.compute, self.driver.graphics = [me], [desktop, me]
+        self.assertEqual([p["pid"] for p in self.nvml.sample()[0]["processes"]], [me])
+
+    def test_exited_process_is_not_use(self):
+        self.driver.compute = [999999999]
+        self.assertEqual(self.nvml.sample()[0]["processes"], [])
+
+    def test_utilization_does_not_depend_on_the_driver_clock(self):
+        # Desktop drivers stamp samples with wall time; the GB10's clock has its own zero.
+        for epoch in (int(time.time() * 1e6), 327_089_980_000):
+            self.nvml.readings = {}
+            read = lambda now: self.nvml.process_utilization(None, "GPU-a", now)
+            self.driver.samples = [(7, epoch, 40)]
+            self.assertIsNone(read(100.0))  # Could be left over from long ago.
+            self.driver.samples = [(7, epoch + 250_000, 42)]
+            self.assertEqual(read(100.25), {7: 42})
+            self.assertEqual(read(100.75), {7: 42})  # Same sample, still recent.
+            self.assertEqual(read(103.0), {})  # No new sample: no longer computing.
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import argparse
 import ctypes as ct
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -18,11 +19,12 @@ from pathlib import Path
 
 INTERVAL = 0.25
 SCRIPT = Path(__file__).resolve()
+CODE = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()[:12]  # Tells an outdated collector apart.
 UNIT = "gpuu.service"
-IGNORED_USERS = {"root"}  # System daemons (e.g. persistenced, Xorg) aren't real use.
+IGNORED_USERS = {"root"}
 MAX_GAP = 2.0  # Longer gaps between samples (suspend, stalls) aren't counted as observed.
 ACTIVE_SM = 5  # A process computing at >= this SM % is busy; below it, it only holds the GPU.
-UTIL_STALE = 1.0  # Seconds a per-process SM sample stays valid (the driver samples ~5x/s).
+UTIL_STALE = 2.5  # Seconds without a new SM sample before a process counts as idle (busy ones: up to 1.6).
 
 
 class ProcessInfo(ct.Structure):
@@ -51,8 +53,7 @@ class NVML:
     def __init__(self):
         self.lib = ct.CDLL("libnvidia-ml.so.1")
         self.lib.nvmlErrorString.restype = ct.c_char_p
-        # Per-device driver timestamp of the newest SM sample, and each PID's latest reading.
-        self.last_seen, self.utilization = {}, {}
+        self.readings = {}  # {uuid: {pid: (driver timestamp, SM %, when that sample was new)}}
         self.check(self.lib.nvmlInit_v2())
         try:
             count = ct.c_uint()
@@ -82,85 +83,89 @@ class NVML:
     def close(self):
         self.lib.nvmlShutdown()
 
-    def processes(self, handle, kind):
-        query = getattr(self.lib, "nvmlDeviceGet%sRunningProcesses_v3" % kind)
+    def compute_pids(self, handle):
+        """PIDs using the GPU to compute. Desktops (Xorg, gnome-shell) are graphics-only."""
         size = 32
         for _ in range(8):
             count = ct.c_uint(size)
             entries = (ProcessInfo * size)()
-            result = query(handle, ct.byref(count), entries)
+            result = self.lib.nvmlDeviceGetComputeRunningProcesses_v3(handle, ct.byref(count), entries)
             if result == 7:  # NVML_ERROR_INSUFFICIENT_SIZE; process count changed.
                 size = max(size * 2, count.value + 16)
                 continue
-            if result == 3 and kind == "Graphics":  # Unsupported graphics query.
-                return []
             self.check(result)
-            return list(entries[: count.value])
+            return {
+                entry.pid: None if entry.memory == 2**64 - 1 else entry.memory
+                for entry in entries[: count.value]
+            }
         raise RuntimeError("GPU process list kept changing; retrying")
 
-    def process_utilization(self, handle, uuid):
-        """Return {pid: SM %} for processes computing recently, or None if unsupported."""
-        since = self.last_seen.get(uuid, int((time.time() - UTIL_STALE) * 1e6))
+    def process_utilization(self, handle, uuid, now):
+        """Return {pid: SM %} for processes computing recently, or None if unknown.
+
+        The driver keeps each process's newest sample, and its timestamps don't share a
+        clock with us on every machine. So a sample is recent if its timestamp changed
+        within UTIL_STALE seconds of `now`, our monotonic clock.
+        """
         count = ct.c_uint(0)
-        result = self.lib.nvmlDeviceGetProcessUtilization(
-            handle, None, ct.byref(count), ct.c_ulonglong(since),
-        )
+        everything = ct.c_ulonglong(0)
+        result = self.lib.nvmlDeviceGetProcessUtilization(handle, None, ct.byref(count), everything)
         samples = []
         if result == 7:  # NVML_ERROR_INSUFFICIENT_SIZE reports how many samples are waiting.
             count = ct.c_uint(count.value + 8)
             buffer = (UtilizationSample * count.value)()
-            result = self.lib.nvmlDeviceGetProcessUtilization(
-                handle, buffer, ct.byref(count), ct.c_ulonglong(since),
-            )
-            samples = list(buffer[: count.value]) if result == 0 else []
-        if result in (3, 13):  # Uninitialized/unsupported: activity is unknown, not idle.
+            result = self.lib.nvmlDeviceGetProcessUtilization(handle, buffer, ct.byref(count), everything)
+            samples = buffer[: count.value] if result == 0 else []
+        if result in (3, 13):  # Not supported by this GPU or driver.
             return None
-        if result not in (0, 6, 7):  # 6 = no new samples; 7 = more arrived meanwhile.
+        if result not in (0, 6, 7):  # 6 = no samples; 7 = more arrived meanwhile.
             self.check(result)
-        readings = self.utilization.setdefault(uuid, {})
+        first = uuid not in self.readings
+        readings = self.readings.setdefault(uuid, {})
+        returned = set()
         for entry in samples:
-            if entry.timestamp > since:
-                readings[entry.pid] = (entry.timestamp, entry.sm)
-                self.last_seen[uuid] = max(self.last_seen.get(uuid, 0), entry.timestamp)
-        # Idle processes stop producing samples, so stale readings decay to 0%.
-        fresh = time.time() * 1e6 - UTIL_STALE * 1e6
-        for pid, (stamp, _) in list(readings.items()):
-            if stamp < fresh:
+            returned.add(entry.pid)
+            if entry.pid not in readings or readings[entry.pid][0] != entry.timestamp:
+                readings[entry.pid] = (entry.timestamp, entry.sm, now)
+        recent = {}
+        for pid, (_, sm, since) in list(readings.items()):
+            if now - since < UTIL_STALE:
+                recent[pid] = sm
+            elif pid not in returned:
                 del readings[pid]
-        return {pid: sm for pid, (_, sm) in readings.items()}
+        return None if first else recent  # The first samples may be left over from long ago.
 
     def sample(self):
         devices, identities = [], {}
         for handle, index, uuid, name in self.devices:
-            processes = {}
             try:
-                utilization = self.process_utilization(handle, uuid)
+                utilization = self.process_utilization(handle, uuid, time.monotonic())
             except (RuntimeError, AttributeError):
                 utilization = None
-            for kind in ("Compute", "Graphics"):
-                for entry in self.processes(handle, kind):
-                    if entry.pid not in identities:
-                        identities[entry.pid] = process_identity(entry.pid)
-                    process = processes.setdefault(
-                        entry.pid,
-                        dict(identities[entry.pid], pid=entry.pid, kinds=[]),
-                    )
-                    process["kinds"].append(kind.lower())
-                    process["memory"] = None if entry.memory == 2**64 - 1 else entry.memory
-                    process["sm"] = None if utilization is None else utilization.get(entry.pid, 0)
-            devices.append(
-                dict(
-                    index=index,
-                    uuid=uuid,
-                    name=name,
-                    processes=list(processes.values()),
-                ),
-            )
+            processes = []
+            for pid, memory in self.compute_pids(handle).items():
+                if pid not in identities:
+                    identities[pid] = process_identity(pid)
+                if identities[pid] is None:
+                    continue
+                sm = None if utilization is None else utilization.get(pid, 0)
+                processes.append(dict(identities[pid], pid=pid, memory=memory, sm=sm))
+            devices.append(dict(index=index, uuid=uuid, name=name, processes=processes))
         return devices
 
 
+def process_exited(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass  # Someone else's live process.
+    return False
+
+
 def process_identity(pid):
-    """Capture owners while processes are alive; don't resolve an exited PID later."""
+    """Owner and name of a live process ("?" if hidden from us), or None if it has exited."""
     try:
         with open("/proc/%s/stat" % pid) as handle:
             uid = os.fstat(handle.fileno()).st_uid
@@ -174,6 +179,8 @@ def process_identity(pid):
             user = str(uid)
         return dict(user=user, uid=uid, name=name, start_ticks=start_ticks)
     except (OSError, ValueError, IndexError):
+        if process_exited(pid):
+            return None
         return dict(user="?", uid=None, name="?", start_ticks=None)
 
 
@@ -288,7 +295,7 @@ def collect(directory, factory=NVML):
             started=time.time(),
             interval=INTERVAL,
             stopped=False,
-            usage_version=2,
+            code=CODE,
         )
         stopping = False
 
@@ -345,13 +352,16 @@ def collect(directory, factory=NVML):
 
 
 def systemctl(*args):
-    return subprocess.run(
-        ["systemctl", "--user", *args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        timeout=10,
-    )
+    try:
+        return subprocess.run(
+            ["systemctl", "--user", *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(str(error)) from error
 
 
 def unit_file():
@@ -377,14 +387,17 @@ def preflight():
 
 
 def ensure_running(directory):
+    """Start the collector, replacing one still running code from before an update."""
     if collector_running(directory):
-        return
+        if read_state(directory).get("code") == CODE:
+            return
+        stop_collector(directory)
     preflight()  # Don't leave a failing daemon on machines without a GPU driver.
     managed = False
     if managed_service_exists():
         try:
             managed = systemctl("start", UNIT).returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, RuntimeError):
             pass
     if not managed:
         # Detached fallback survives closing the calling shell.
@@ -590,6 +603,6 @@ if __name__ == "__main__":
         sys.exit(main())
     except KeyboardInterrupt:
         sys.exit(0)
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+    except (OSError, RuntimeError) as error:
         print("Error: %s" % error, file=sys.stderr)
         sys.exit(1)
