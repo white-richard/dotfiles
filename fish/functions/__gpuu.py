@@ -351,10 +351,14 @@ def collect(directory, factory=NVML):
     return 0
 
 
-def systemctl(*args):
+def run(*command):
+    # Logins that bypass PAM lack XDG_RUNTIME_DIR, which systemctl --user needs.
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
     try:
         return subprocess.run(
-            ["systemctl", "--user", *args],
+            command,
+            env=dict(os.environ, XDG_RUNTIME_DIR=runtime),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -362,6 +366,10 @@ def systemctl(*args):
         )
     except subprocess.TimeoutExpired as error:
         raise RuntimeError(str(error)) from error
+
+
+def systemctl(*args):
+    return run("systemctl", "--user", *args)
 
 
 def unit_file():
@@ -448,39 +456,57 @@ def stop_collector(directory):
         raise RuntimeError("Collector did not stop")
 
 
-def install_service(directory):
-    # Explicit --install enables collection again at future user logins.
-    result = systemctl("show-environment")
-    if result.returncode:
-        raise RuntimeError("User service manager unavailable: " + result.stderr.strip())
-    preflight()
-    target = unit_file()
-    managed_service_exists()
-
+def unit_text(directory):
     def quote(value):
         return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%") + '"'
 
-    stop_collector(directory)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    cache_root = directory.parent.parent
-    target.write_text(
-        "# Managed by ,gpuu\n[Unit]\nDescription=GPU usage history for ,gpuu\n"
-        "ConditionPathExists=/dev/nvidiactl\n\n"
-        "[Service]\nType=simple\nExecStart=%s %s --collect\n"
+    return (
+        "# Managed by ,gpuu\n[Unit]\nDescription=GPU usage history for ,gput\n\n"
+        "[Service]\nType=simple\nExecStart=/usr/bin/env python3 %s --collect\n"
         "Environment=%s\nRestart=on-failure\nRestartSec=5\nUMask=0077\n\n"
         "[Install]\nWantedBy=default.target\n"
-        % (
-            quote(sys.executable),
-            quote(SCRIPT),
-            quote("XDG_CACHE_HOME=" + str(cache_root)),
-        ),
+        % (quote(SCRIPT), quote("XDG_CACHE_HOME=" + str(directory.parent.parent)))
     )
+
+
+def lingers():
+    """Whether the user's services start at boot instead of at login."""
+    return run("loginctl", "show-user", str(os.getuid()), "-p", "Linger", "--value").stdout.strip() == "yes"
+
+
+def starts_at_boot(directory):
+    return (
+        managed_service_exists()
+        and unit_file().read_text() == unit_text(directory)
+        and lingers()
+        and systemctl("is-enabled", UNIT).returncode == 0
+    )
+
+
+def start_at_boot(directory):
+    """Run the collector as a user service that starts at boot. Needs no administrator, usually."""
+    preflight()
+    managed_service_exists()  # Refuse to replace someone else's unit.
+    if not lingers():
+        user = pwd.getpwuid(os.getuid()).pw_name
+        result = run("loginctl", "--no-ask-password", "enable-linger", user)
+        if result.returncode:
+            raise RuntimeError(
+                "%s. Run 'sudo loginctl enable-linger %s' once, then ',gput --setup'"
+                % (result.stderr.strip().rstrip("."), user)
+            )
+    deadline = time.monotonic() + 10  # Lingering has just started the service manager.
+    while systemctl("show-environment").returncode and time.monotonic() < deadline:
+        time.sleep(0.2)
+    stop_collector(directory)
+    target = unit_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(unit_text(directory))
     for args in (("daemon-reload",), ("enable", "--now", UNIT)):
         result = systemctl(*args)
         if result.returncode:
             raise RuntimeError(result.stderr.strip())
     ensure_running(directory)
-    print("Installed user service: %s" % target)
 
 
 def timestamp(value):
@@ -569,7 +595,7 @@ def main():
     modes.add_argument(
         "--install",
         action="store_true",
-        help="install and enable a user service for future logins",
+        help="start collection at every boot",
     )
     modes.add_argument(
         "--watch",
@@ -587,7 +613,7 @@ def main():
         print("GPU collection stopped; history retained.")
         return 0
     if args.install:
-        install_service(directory)
+        start_at_boot(directory)
     if not args.status:
         ensure_running(directory)
     while True:

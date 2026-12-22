@@ -222,6 +222,64 @@ class CollectorTest(unittest.TestCase):
         stop.assert_not_called()
 
 
+class FakeSystem:
+    """systemctl/loginctl for one user; records which commands ran."""
+
+    def __init__(self, linger=False, enabled=False, may_linger=True):
+        self.linger, self.enabled, self.may_linger, self.ran = linger, enabled, may_linger, []
+
+    def __call__(self, *command):
+        self.ran.append(command)
+        code, out, err = 0, "", ""
+        if command[:2] == ("loginctl", "show-user"):
+            out = "yes\n" if self.linger else "no\n"
+        elif "enable-linger" in command:
+            code, err = (0, "") if self.may_linger else (1, "Access denied")
+            self.linger = self.linger or self.may_linger
+        elif command[:3] == ("systemctl", "--user", "is-enabled"):
+            code = 0 if self.enabled else 1
+        elif command[:3] == ("systemctl", "--user", "enable"):
+            self.enabled = True
+        return mock.Mock(returncode=code, stdout=out, stderr=err)
+
+
+class BootTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="gpuu-test-")
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        for patch in (mock.patch.dict(os.environ, XDG_CONFIG_HOME=temporary.name),
+                      mock.patch.object(gpuu, "preflight"),
+                      mock.patch.object(gpuu, "stop_collector"),
+                      mock.patch.object(gpuu, "ensure_running")):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_setup_makes_the_collector_start_at_boot(self):
+        with mock.patch.object(gpuu, "run", FakeSystem()):
+            self.assertFalse(gpuu.starts_at_boot(self.directory))
+            gpuu.start_at_boot(self.directory)
+            self.assertTrue(gpuu.starts_at_boot(self.directory))
+        # A driver that loads late must delay the collector, not cancel it.
+        self.assertNotIn("Condition", gpuu.unit_file().read_text())
+
+    def test_each_missing_piece_means_not_set_up(self):
+        with mock.patch.object(gpuu, "run", FakeSystem()):
+            gpuu.start_at_boot(self.directory)
+        for system in (FakeSystem(linger=False, enabled=True), FakeSystem(linger=True, enabled=False)):
+            with mock.patch.object(gpuu, "run", system):
+                self.assertFalse(gpuu.starts_at_boot(self.directory))
+        gpuu.unit_file().write_text("# Managed by ,gpuu\nolder version")
+        with mock.patch.object(gpuu, "run", FakeSystem(linger=True, enabled=True)):
+            self.assertFalse(gpuu.starts_at_boot(self.directory))
+
+    def test_refused_linger_names_the_command_to_run(self):
+        with mock.patch.object(gpuu, "run", FakeSystem(may_linger=False)):
+            with self.assertRaisesRegex(RuntimeError, "sudo loginctl enable-linger"):
+                gpuu.start_at_boot(self.directory)
+        self.assertFalse(gpuu.unit_file().exists())
+
+
 class FakeDriver:
     """NVML entry points returning fixed process lists and utilization samples."""
 

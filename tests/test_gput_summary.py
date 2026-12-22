@@ -3,6 +3,7 @@ import datetime as dt
 import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -163,6 +164,48 @@ class SummaryTest(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 gput.render_report(records, gput.recent_day_periods(1, now), set(), [])
             self.assertIn('No usage recorded', output.getvalue())
+
+
+class BootOfferTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+
+    def offer(self, answer=None, ready=False, terminal=True, error=None):
+        """Return (whether it asked, whether it set up, what it printed)."""
+        ask = mock.Mock(side_effect=[answer] if isinstance(answer, str) else answer)
+        output = io.StringIO()
+        output.isatty = lambda: terminal
+        with (mock.patch('builtins.input', ask),
+              mock.patch.object(gput.sys, 'stdin', mock.Mock(isatty=lambda: terminal)),
+              mock.patch.object(gput.gpuu, 'starts_at_boot', return_value=ready),
+              mock.patch.object(gput.gpuu, 'start_at_boot', side_effect=error) as setup,
+              contextlib.redirect_stdout(output), contextlib.redirect_stderr(output)):
+            gput.offer_start_at_boot(self.directory)
+        return ask.called, setup.called, output.getvalue()
+
+    def test_yes_sets_it_up(self):
+        for answer in ('', 'y', 'Yes'):
+            self.assertEqual(self.offer(answer)[:2], (True, True))
+
+    def test_no_is_remembered(self):
+        asked, setup, text = self.offer('n')
+        self.assertEqual((asked, setup), (True, False))
+        self.assertIn(',gput --setup', text)
+        self.assertEqual(self.offer('y')[:2], (False, False))
+
+    def test_not_asked_when_ready_or_without_a_terminal(self):
+        self.assertEqual(self.offer('y', ready=True)[:2], (False, False))
+        self.assertEqual(self.offer('y', terminal=False)[:2], (False, False))
+
+    def test_unanswered_question_is_asked_again(self):
+        self.assertEqual(self.offer(EOFError)[:2], (True, False))
+        self.assertEqual(self.offer('y')[:2], (True, True))
+
+    def test_failed_setup_is_a_warning_and_asked_again(self):
+        self.assertIn('needs sudo', self.offer('y', error=RuntimeError('needs sudo'))[2])
+        self.assertEqual(self.offer('y')[:2], (True, True))
 
 
 if __name__ == '__main__':

@@ -593,12 +593,41 @@ def render_report(records, periods, focus, indices, no_color=False):
                     activity_note(row, user, share=False)))
 
 
+def set_up_start_at_boot(directory):
+    try:
+        gpuu.start_at_boot(directory)
+    except (OSError, RuntimeError) as error:
+        print("Could not set it up: %s" % error, file=sys.stderr)
+        return False
+    print("Done: GPU use on this machine is now recorded from every boot.")
+    return True
+
+
+def offer_start_at_boot(directory):
+    """Ask once per machine; without it, history has a gap after every reboot."""
+    declined = directory / "no-start-at-boot"
+    if not (sys.stdin.isatty() and sys.stdout.isatty()) or declined.exists() or gpuu.starts_at_boot(directory):
+        return
+    print("GPU use is only recorded until this machine reboots, then stops until you run ,gput again.")
+    try:
+        answer = input("Record from every boot instead? [Y/n] ").strip().lower()
+    except EOFError:
+        print()
+        return
+    if answer in ("", "y", "yes"):
+        set_up_start_at_boot(directory)
+    else:
+        declined.touch()
+        print("Okay, won't ask again here. ,gput --setup does it later.")
+    print()
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog=",gput",
         description="GPU activity timelines. Default: today.",
         epilog="Examples: ,gput | ,gput 7 | ,gput 7 --user alice | ,gput --me. "
-        "Days include today through now. History begins when ,gpuu started collecting.",
+        "Days include today through now. History begins the first time you run ,gput.",
     )
     parser.add_argument("days", nargs="?", type=int, metavar="N", help="last N calendar days, including today")
     parser.add_argument("--days", type=int, dest="day_count", metavar="N", help="same as positional N")
@@ -618,6 +647,7 @@ def main():
                       help="weekday x hour patterns: free GPUs, who is usually on, idle and per-user stats")
     charts.add_argument("-w", "--width", type=int, default=50, help="bar width in dots (default 50)")
     charts.add_argument("--height", type=int, default=10, help="daily chart height in dots (default 10)")
+    parser.add_argument("--setup", action="store_true", help="record GPU use from every boot, then exit")
     parser.add_argument("--no-color", action="store_true", help="disable colors")
     args = parser.parse_args()
     if args.days is not None and args.day_count is not None:
@@ -643,8 +673,11 @@ def main():
             parser.error("--hourly DATE cannot be in the future")
 
     directory = gpuu.cache_directory()
+    if args.setup:
+        return 0 if set_up_start_at_boot(directory) else 1
     try:
         gpuu.ensure_running(directory)
+        offer_start_at_boot(directory)
     except (OSError, RuntimeError) as error:
         print("Warning: no up-to-date collector (%s); showing recorded history." % error, file=sys.stderr)
     state = gpuu.read_state(directory)
