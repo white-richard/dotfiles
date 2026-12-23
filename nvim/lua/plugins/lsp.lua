@@ -76,7 +76,9 @@ return {
         -- Zed vim-mode equivalents
         local builtin = require 'telescope.builtin'
         map('gA', builtin.lsp_references, 'All references')
-        map('gh', vim.lsp.buf.hover, 'Hover')
+        local hover = require('core.debug_hover').hover
+        map('gh', hover, 'Hover')
+        map('K', hover, 'Hover')
         map('gy', builtin.lsp_type_definitions, 'Type definition')
         map('g.', vim.lsp.buf.code_action, 'Code action', { 'n', 'x' })
         map('gs', builtin.lsp_document_symbols, 'Outline')
@@ -156,19 +158,34 @@ return {
           },
         },
       },
+      -- Python completion, auto-import, hover, rename and types. Unlike pylsp and pyright, it
+      -- finds the project's .venv by itself. ruff does linting and formatting.
+      ty = {
+        on_init = require('core.jedi_fallback').wrap,
+        settings = {
+          ty = {
+            configuration = {
+              rules = {
+                all = 'warn', -- type problems are advice, not errors
+                ['unresolved-import'] = 'error',
+                ['unresolved-reference'] = 'ignore', -- ruff reports undefined names
+              },
+            },
+          },
+        },
+      },
+      -- Only answers what ty cannot, see core/jedi_fallback.lua. Its linters are off: ruff does that.
       pylsp = {
+        before_init = require('core.jedi_fallback').before_init,
+        on_init = require('core.jedi_fallback').on_init,
         settings = {
           pylsp = {
             plugins = {
-              -- These are disabled because ruff provides them.
               pyflakes = { enabled = false },
               pycodestyle = { enabled = false },
+              mccabe = { enabled = false },
               autopep8 = { enabled = false },
               yapf = { enabled = false },
-              mccabe = { enabled = false },
-              pylsp_mypy = { enabled = false },
-              pylsp_black = { enabled = false },
-              pylsp_isort = { enabled = false },
             },
           },
         },
@@ -231,6 +248,7 @@ return {
     local ensure_installed = vim.tbl_keys(servers or {})
     vim.list_extend(ensure_installed, {
       'stylua', -- Used to format Lua code
+      'debugpy', -- Python debugger, see debug.lua
       'tree-sitter-cli', -- Builds the highlighting parsers in treesitter.lua
     })
     require('mason-tool-installer').setup { ensure_installed = ensure_installed }
@@ -242,10 +260,13 @@ return {
       server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
       vim.lsp.config(server_name, server)
     end
-    -- pyright stays off: with pylsp it doubled every Python suggestion. Zed runs pylsp + ruff.
+    -- ty replaces pyright; Mason may still have it installed, and running both doubles suggestions
     require('mason-lspconfig').setup { automatic_enable = { exclude = { 'pyright' } } }
 
     -- Show the message next to the line, worst problem first
-    vim.diagnostic.config { virtual_text = { spacing = 2, prefix = '●' }, severity_sort = true }
+    vim.diagnostic.config {
+      virtual_text = { spacing = 2, prefix = '●', severity = { min = vim.diagnostic.severity.WARN } },
+      severity_sort = true,
+    }
   end,
 }

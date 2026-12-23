@@ -9,20 +9,28 @@ local function close()
   popup = nil
 end
 
--- True when the cursor is after an unclosed "(" on this line
+-- True when the cursor is after an unclosed "(", here or up to 50 lines above
 local function in_call()
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local lines = vim.api.nvim_buf_get_text(0, math.max(row - 51, 0), 0, row - 1, col, {})
   local depth = 0
-  local before = vim.api.nvim_get_current_line():sub(1, vim.fn.col '.' - 1)
-  for paren in before:reverse():gmatch '[()]' do
-    depth = depth + (paren == '(' and 1 or -1)
-    if depth > 0 then
-      return true
+  for i = #lines, 1, -1 do
+    for paren in lines[i]:reverse():gmatch '[()]' do
+      depth = depth + (paren == '(' and 1 or -1)
+      if depth > 0 then
+        return true
+      end
     end
   end
   return false
 end
 
-vim.api.nvim_create_autocmd({ 'TextChangedI', 'CursorMovedI' }, {
+-- While not typing, ask for it instead
+vim.keymap.set('n', 'gK', function()
+  vim.lsp.buf.signature_help { border = 'rounded', anchor_bias = 'above' }
+end, { desc = 'Show the arguments of this call' })
+
+vim.api.nvim_create_autocmd({ 'InsertEnter', 'TextChangedI', 'CursorMovedI' }, {
   group = group,
   callback = function(args)
     if not in_call() then

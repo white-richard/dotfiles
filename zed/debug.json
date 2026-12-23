@@ -1,0 +1,11 @@
+// Debug setups for every project (F5).
+[
+  {
+    // Zed's own Python entries start in the project's top folder, so a script cannot find data kept next to it
+    "label": "Python: this file, from its own folder",
+    "adapter": "Debugpy",
+    "request": "launch",
+    "program": "$ZED_FILE",
+    "cwd": "$ZED_DIRNAME"
+  }
+]

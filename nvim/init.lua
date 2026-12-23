@@ -16,7 +16,7 @@ end
 vim.opt.rtp:prepend(lazypath)
 
 -- Set up plugins
-require('lazy').setup {
+require('lazy').setup({
   require 'plugins.neotree',
   require 'plugins.colortheme',
   require 'plugins.bufferline',
@@ -36,12 +36,17 @@ require('lazy').setup {
   require 'plugins.image',
   require 'plugins.trouble',
   require 'plugins.grug-far',
-}
+  require 'plugins.debug',
+}, {
+  -- Skip pkg.json files: lazy.nvim fails to start on the one in nvim-dap-view
+  pkg = { sources = { 'lazy', 'rockspec' } },
+})
 
 require 'core.zed' -- Zed-mirroring keymaps
 require 'core.autosave'
 require 'core.session'
 require 'core.signature'
+require 'core.python'
 
 -- The line beneath this is called `modeline`. See `:help modeline`
 -- vim: ts=2 sts=2 sw=2 et

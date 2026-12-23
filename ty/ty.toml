@@ -1,0 +1,5 @@
+# Settings for ty in every project, used by both Zed and nvim.
+# ty shows "Unknown" for functions wrapped by untyped decorators (https://github.com/astral-sh/ty/issues/1971).
+# stubs/ describes the wrappers scikit-learn and tqdm use. Everything else comes from the installed library.
+[environment]
+extra-paths = ["~/.config/ty/stubs"]

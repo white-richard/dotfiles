@@ -1,7 +1,7 @@
 -- Bottom terminal toggled by <leader>j / cmd+j (see core/zed.lua)
 return {
   'akinsho/toggleterm.nvim',
-  cmd = 'ToggleTerm',
+  cmd = { 'ToggleTerm', 'TermExec' },
   version = '*',
   opts = {
     size = 15,

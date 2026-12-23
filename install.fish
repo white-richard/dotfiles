@@ -13,7 +13,7 @@ or exit 1
 set DOTFILES_DIR (cd (status dirname); and pwd)
 set CONFIG_DIR "$HOME/.config"
 set CLAUDE_DIR "$HOME/.claude"
-set APPS fish nvim tmux zed git ruff stylua ghostty Code lazygit
+set APPS fish nvim tmux zed git ruff ty stylua ghostty Code lazygit
 
 # Binaries Mason installs that nvim and Zed share
 set MASON_BIN "$HOME/.local/share/nvim/mason/bin"

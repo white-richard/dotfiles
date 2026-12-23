@@ -1,0 +1,9 @@
+from collections.abc import Callable
+from typing import Any, TypeVar
+
+F = TypeVar("F")
+
+class Comparable: ...
+
+def envwrap(prefix: str, types: Any = None, is_method: bool = False) -> Callable[[F], F]: ...
+def __getattr__(name: str) -> Any: ...

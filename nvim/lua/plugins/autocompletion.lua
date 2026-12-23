@@ -143,6 +143,34 @@ return { -- Autocompletion
           end
         end, { 'i', 's' }),
       },
+      sorting = {
+        priority_weight = 2,
+        comparators = {
+          -- Argument names first, then normal names, then auto-imports, then _private names
+          function(a, b)
+            local function rank(entry)
+              local item = entry.completion_item
+              if item.label:match '^_' then
+                return 4
+              elseif item.additionalTextEdits and #item.additionalTextEdits > 0 then
+                return 3
+              end
+              return item.label:match '=$' and 1 or 2
+            end
+            local rank_a, rank_b = rank(a), rank(b)
+            if rank_a ~= rank_b then
+              return rank_a < rank_b
+            end
+          end,
+          cmp.config.compare.offset,
+          cmp.config.compare.exact,
+          cmp.config.compare.score,
+          cmp.config.compare.recently_used,
+          cmp.config.compare.locality,
+          cmp.config.compare.sort_text,
+          cmp.config.compare.order,
+        },
+      },
       sources = {
         {
           name = 'lazydev',
@@ -164,6 +192,11 @@ return { -- Autocompletion
             buffer = '[Buffer]',
             path = '[Path]',
           })[entry.source.name]
+          -- For an auto-import, show the line it will add
+          local edit = (entry.completion_item.additionalTextEdits or {})[1]
+          if edit and edit.newText:find 'import' then
+            vim_item.menu = vim.trim(edit.newText):gsub('%s+', ' '):sub(1, 45)
+          end
           return vim_item
         end,
       },

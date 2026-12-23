@@ -65,6 +65,15 @@ return {
   },
   config = function()
     require('neo-tree').setup {
+      trash = {
+        -- neo-tree runs `trash -- file`, but macOS's trash takes `--` for a missing file, so it
+        -- trashes the file and still reports an error. Other systems return nil: use the default.
+        command = function(paths)
+          if vim.fn.has 'mac' == 1 and vim.fn.executable 'trash' == 1 then
+            return { vim.list_extend({ 'trash' }, paths) }
+          end
+        end,
+      },
       sources = { 'filesystem', 'git_status', 'document_symbols' },
       default_source = 'last', -- <leader>b reopens whichever panel was last used
       close_if_last_window = false, -- Close Neo-tree if it is the last window left in the tab

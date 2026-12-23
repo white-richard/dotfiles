@@ -310,7 +310,8 @@
     },
     "Python": {
       "show_edit_predictions": true,
-      "language_servers": ["ruff", "!basedpyright", "pylsp"],
+      // To go back: ["ruff", "!basedpyright", "!ty", "pylsp"]
+      "language_servers": ["ty", "ruff", "!basedpyright", "!pylsp"],
       "code_actions_on_format": {
         "source.organizeImports": true,
         "source.fixAll": true,
@@ -321,6 +322,18 @@
     },
   },
   "lsp": {
+    "ty": {
+      "settings": {
+        // Same as nvim (nvim/lua/plugins/lsp.lua)
+        "configuration": {
+          "rules": {
+            "all": "warn",
+            "unresolved-import": "error",
+            "unresolved-reference": "ignore", // ruff reports undefined names
+          },
+        },
+      },
+    },
     "pylsp": {
       "settings": {
         "plugins": {
