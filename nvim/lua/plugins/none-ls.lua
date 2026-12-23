@@ -103,6 +103,9 @@ return {
     vim.api.nvim_create_autocmd('BufWritePre', {
       group = augroup,
       callback = function(args)
+        if vim.g.autosaving then -- see core/autosave.lua
+          return
+        end
         format_buffer(args.buf)
       end,
     })

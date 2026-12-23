@@ -1,0 +1,46 @@
+-- Show a function's arguments while typing the call, like Zed's auto_signature_help
+local group = vim.api.nvim_create_augroup('signature_help', { clear = true })
+local popup
+
+local function close()
+  if popup and vim.api.nvim_win_is_valid(popup) then
+    vim.api.nvim_win_close(popup, true)
+  end
+  popup = nil
+end
+
+-- True when the cursor is after an unclosed "(" on this line
+local function in_call()
+  local depth = 0
+  local before = vim.api.nvim_get_current_line():sub(1, vim.fn.col '.' - 1)
+  for paren in before:reverse():gmatch '[()]' do
+    depth = depth + (paren == '(' and 1 or -1)
+    if depth > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+vim.api.nvim_create_autocmd({ 'TextChangedI', 'CursorMovedI' }, {
+  group = group,
+  callback = function(args)
+    if not in_call() then
+      return close()
+    end
+    if #vim.lsp.get_clients { bufnr = args.buf, method = 'textDocument/signatureHelp' } == 0 then
+      return
+    end
+    vim.lsp.buf.signature_help {
+      silent = true,
+      focusable = false,
+      border = 'rounded',
+      anchor_bias = 'above',
+      max_height = 8,
+      close_events = { 'InsertLeave', 'BufLeave' },
+    }
+    vim.defer_fn(function()
+      popup = vim.api.nvim_buf_is_valid(args.buf) and vim.b[args.buf].lsp_floating_preview or popup
+    end, 150)
+  end,
+})

@@ -31,6 +31,13 @@ return { -- Highlight, edit, and navigate code
       'tsx',
       'css',
       'html',
+      'fish',
+      'typst',
+      'latex',
+      'rust',
+      'c',
+      'cpp',
+      'diff',
     }
 
     local ts = require 'nvim-treesitter'
@@ -40,11 +47,27 @@ return { -- Highlight, edit, and navigate code
     --   -- install_dir = vim.fn.stdpath("data") .. "/site",
     -- }
 
-    ts.install(parsers) -- no-op if already installed
+    -- No-op if already installed. Building needs the tree-sitter command, which Mason
+    -- installs (lsp.lua). Run it first: on an old system (ankita) it exists but cannot start.
+    vim.schedule(function()
+      if vim.fn.executable 'tree-sitter' == 1 then
+        vim.system({ 'tree-sitter', '--version' }, {}, function(result)
+          if result.code == 0 then
+            vim.schedule(function()
+              ts.install(parsers)
+            end)
+          end
+        end)
+      end
+    end)
+
+    -- A .tex file without \documentclass gets the filetype plaintex
+    vim.treesitter.language.register('latex', 'plaintex')
 
     -- Enable TS highlighting per filetype (Neovim builtin)
     vim.api.nvim_create_autocmd('FileType', {
-      pattern = parsers, -- or { "*" } if you want it everywhere
+      -- Every filetype: names can differ from parsers (sh uses bash, typescriptreact uses tsx)
+      pattern = '*',
       callback = function(args)
         pcall(vim.treesitter.start, args.buf)
       end,

@@ -56,6 +56,8 @@ map('n', '<leader>d', '<cmd>Trouble diagnostics toggle<CR>', 'Diagnostics panel'
 -- Pickers and search
 map('n', '<leader>p', telescope 'find_files', 'File finder')
 map('n', '<leader>F', telescope 'live_grep', 'Project search')
+cmd({ 'n', 'i' }, 'p', telescope 'find_files', 'File finder')
+cmd({ 'n', 'i' }, 'S-f', telescope 'live_grep', 'Project search')
 map('n', 'g/', telescope 'live_grep', 'Project search')
 map('n', '<leader>H', function()
   require('grug-far').open()
@@ -71,6 +73,9 @@ cmd('i', '/', function()
   require('Comment.api').toggle.linewise.current()
 end, 'Toggle comment')
 cmd('x', '/', "<esc><cmd>lua require('Comment.api').toggle.linewise(vim.fn.visualmode())<CR>", 'Toggle comment')
+if vim.fn.has 'nvim-0.13' == 1 then
+  map('n', 'ga', 'zq*', 'Cursor on every match of this word')
+end
 map('x', 'c', '"+d', 'Cut to system clipboard')
 map('x', 'J', ":m '>+1<CR>gv=gv", 'Move line down')
 map('x', 'K', ":m '<-2<CR>gv=gv", 'Move line up')

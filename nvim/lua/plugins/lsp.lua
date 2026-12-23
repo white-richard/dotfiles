@@ -57,10 +57,6 @@ return {
         --  the definition of its *type*, not where it was *defined*.
         map('<leader>D', require('telescope.builtin').lsp_type_definitions, 'Type [D]efinition')
 
-        -- Fuzzy find all the symbols in your current document.
-        --  Symbols are things like variables, functions, types, etc.
-        map('<leader>ds', require('telescope.builtin').lsp_document_symbols, '[D]ocument [S]ymbols')
-
         -- Fuzzy find all the symbols in your current workspace.
         --  Similar to document symbols, except searches over your entire project.
         map('<leader>ws', require('telescope.builtin').lsp_dynamic_workspace_symbols, '[W]orkspace [S]ymbols')
@@ -235,6 +231,7 @@ return {
     local ensure_installed = vim.tbl_keys(servers or {})
     vim.list_extend(ensure_installed, {
       'stylua', -- Used to format Lua code
+      'tree-sitter-cli', -- Builds the highlighting parsers in treesitter.lua
     })
     require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -245,6 +242,10 @@ return {
       server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
       vim.lsp.config(server_name, server)
     end
-    require('mason-lspconfig').setup()
+    -- pyright stays off: with pylsp it doubled every Python suggestion. Zed runs pylsp + ruff.
+    require('mason-lspconfig').setup { automatic_enable = { exclude = { 'pyright' } } }
+
+    -- Show the message next to the line, worst problem first
+    vim.diagnostic.config { virtual_text = { spacing = 2, prefix = '●' }, severity_sort = true }
   end,
 }
