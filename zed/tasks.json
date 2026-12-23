@@ -1,0 +1,29 @@
+// Tasks for every project. Keys are in keymap.json.
+[
+  {
+    "label": "Open Typst Preview",
+    "command": "open http://127.0.0.1:23635/",
+    "reveal": "never"
+  },
+  {
+    "label": "Python: run this file",
+    "command": "python3 ~/.dotfiles/scripts/run_python.py \"$ZED_FILE\"",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "current"
+  },
+  {
+    "label": "Python: test this file",
+    "command": "python3 ~/.dotfiles/scripts/run_python.py --test \"$ZED_FILE\"",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "current"
+  },
+  {
+    "label": "Lazygit",
+    "command": "lazygit",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal_target": "center",
+    "hide": "always",
+    "show_summary": false,
+    "show_command": false
+  }
+]

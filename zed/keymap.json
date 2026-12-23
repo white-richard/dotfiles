@@ -53,6 +53,8 @@
   {
     "context": "Editor && VimControl && !VimWaiting && !menu",
     "bindings": {
+      // Space alone moves the cursor right, which gave every Space shortcut a 1 second limit
+      "space": null,
       "shift-k": "editor::Hover", // Peek at definition
       "space d": "diagnostics::Deploy", // Open Diagnostics
       // Shared with nvim (nvim/lua/core/zed.lua)
@@ -70,7 +72,27 @@
       "space 6": ["pane::ActivateItem", 5],
       "space 7": ["pane::ActivateItem", 6],
       "space 8": ["pane::ActivateItem", 7],
-      "space 9": ["pane::ActivateItem", 8]
+      "space 9": ["pane::ActivateItem", 8],
+      // Run and debug
+      "space r r": ["task::Spawn", { "task_name": "Python: run this file" }],
+      "space r t": "editor::SpawnNearestTask",
+      "space r shift-t": ["task::Spawn", { "task_name": "Python: test this file" }],
+      "space r b": "editor::ToggleBreakpoint",
+      "space r d": "debugger::Start",
+      "space r q": "debugger::Stop",
+      // Only in Zed
+      "space r l": "task::Rerun",
+      "space r c": "repl::Run", // Run this "# %%" cell
+      "space shift-r": "workspace::Reload",
+      "space g g": ["task::Spawn", { "task_name": "Lazygit" }],
+      "space g m": "git::DiffBranch" // Everything this branch changed
+    }
+  },
+  {
+    // While the debugger is paused, the start key continues
+    "context": "Workspace && debugger_stopped > Editor && VimControl && !VimWaiting && !menu",
+    "bindings": {
+      "space r d": "debugger::Continue"
     }
   },
   {

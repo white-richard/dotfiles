@@ -82,7 +82,7 @@
       "projects": []
     },
     {
-      "host": "home",
+      "host": "home-server",
       "args": [],
       "projects": [
         {
@@ -410,10 +410,25 @@
     },
   },
   "relative_line_numbers": "enabled",
+  // Errors and warnings at the end of their line
+  "diagnostics": { "inline": { "enabled": true, "max_severity": "warning" } },
+  "use_smartcase_search": true, // Lowercase finds everything, a capital makes it exact
+  "which_key": { "enabled": true, "delay_ms": 500 }, // List the next keys after Space
+  "sticky_scroll": { "enabled": true }, // Keep the current class and function at the top
+  "semantic_tokens": "combined", // Color names by what the language server says they are
+  "colorize_brackets": true,
+  // Argument names inside calls. No types: ty would add ": Unknown" to many lines.
+  "inlay_hints": {
+    "enabled": true,
+    "show_parameter_hints": true,
+    "show_type_hints": false,
+    "show_other_hints": false,
+  },
   "scroll_sensitivity": 1.0, // Scroll sensitivity multiplier
   // Scroll sensitivity multiplier for fast scrolling (hold alt while scrolling)
   "fast_scroll_sensitivity": 4.0,
   "cursor_blink": false,
+  "cursor_animation": { "enabled": true },
   "vertical_scroll_margin": 12,
   "tab_bar": {
     "show": false,
