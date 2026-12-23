@@ -20,12 +20,13 @@ set MASON_BIN "$HOME/.local/share/nvim/mason/bin"
 set LOCAL_BIN "$HOME/.local/bin"
 set SHARED_TOOLS shfmt stylua prettier ruff
 
-# Shell tools config.fish uses: command, Homebrew name, Linux x86_64 release, its sha256.
+# Shell tools config.fish and nvim use: command, Homebrew name, Linux x86_64 release, its sha256.
 # The Linux builds are static and go in LOCAL_BIN, so they need no root.
 set SHELL_TOOLS \
     "eza eza eza-community/eza/releases/download/v0.23.5/eza_x86_64-unknown-linux-musl.tar.gz e06eebab74b73d6b7d51a796a353824b001bea82df077706382e100815d28904" \
     "bat bat sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz 350b244087c555d316f82c3c2ee45e3273b4dac2530890be892452eb8aa3d22c" \
-    "delta git-delta dandavison/delta/releases/download/0.25.0/delta-0.25.0-x86_64-unknown-linux-musl.tar.gz 40a419159a6edcc8f8e23cdb68c7cbc6bb3648410e3d0261f680894ce57e9960"
+    "delta git-delta dandavison/delta/releases/download/0.25.0/delta-0.25.0-x86_64-unknown-linux-musl.tar.gz 40a419159a6edcc8f8e23cdb68c7cbc6bb3648410e3d0261f680894ce57e9960" \
+    "rg ripgrep BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz 54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0"
 
 # Each step has its own exit code so a failure can be named.
 # ssh commands skip the PATH setup in .bashrc, so add ~/.local/bin, where fish may live.
