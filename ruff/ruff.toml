@@ -1,21 +1,37 @@
 # ruff.toml
+# Used by projects without their own ruff settings; a project's own [tool.ruff] replaces all of it.
 
 line-length = 100
 
+# Other people's code. force-exclude also covers a file opened from these folders and saved in nvim.
+extend-exclude = ["repos", "third_party"]
+force-exclude = true
+
 [lint]
-fixable = ["ALL"]
-# Likely bugs, not style; a project's own [tool.ruff] replaces this.
+# Likely bugs, not style
 select = [
-    "F",    # pyflakes: undefined names, unused imports and variables
-    "B",    # bugbear: late-binding closures, mutable defaults, zip without strict
-    "E9",   # syntax and IO errors
-    "E71",  # comparison to None/True, not in, is not
-    "E72",  # type() comparison, bare except
-    "PLE",  # pylint errors
-    "I",    # import sorting (auto-fixed)
+    "F",       # pyflakes: undefined names, unused imports and variables
+    "B",       # bugbear: late-binding closures, mutable defaults, zip without strict
+    "E9",      # syntax and IO errors
+    "E71",     # comparison to None/True, not in, is not
+    "E72",     # type() comparison, bare except
+    "W605",    # invalid \ escapes in strings
+    "PLE",     # pylint errors
+    "PLR1704", # a loop reuses the name of a function argument
+    "PLW0128", # the same name assigned twice: B, T, T = ...
+    "RUF006",  # async tasks that can vanish midway
+    "RUF013",  # x: int = None
+    "RUF059",  # unpacked values that are never used
+    "S113",    # web requests without a timeout
+    "NPY201",  # removed in NumPy 2
+    "I",       # import sorting (auto-fixed)
 ]
+ignore = [
+    "B007", # unused loop variables
+    "F722", # tensor shapes: Float[Tensor, "batch seq"]. For one name add a space: " batch"
+]
+# Underline unused imports, but do not delete them on save
+unfixable = ["F401"]
 
-
-[format]
-quote-style = "double"
-skip-magic-trailing-comma = false
+[lint.per-file-ignores]
+"__init__.py" = ["F401"] # imported for others to use
