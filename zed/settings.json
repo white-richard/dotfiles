@@ -154,6 +154,11 @@
         },
         {
           "paths": [
+            "/home/richw/.code/latent-space"
+          ]
+        },
+        {
+          "paths": [
             "/home/richw/.code/mammoclip/./"
           ]
         },
