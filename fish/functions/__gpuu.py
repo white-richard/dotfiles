@@ -22,6 +22,7 @@ SCRIPT = Path(__file__).resolve()
 CODE = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()[:12]  # Tells an outdated collector apart.
 UNIT = "gpuu.service"
 IGNORED_USERS = {"root"}
+MIN_HUMAN_UID = 1000  # UIDs below this are system/service accounts on most Linux distros.
 MAX_GAP = 2.0  # Longer gaps between samples (suspend, stalls) aren't counted as observed.
 ACTIVE_SM = 5  # A process computing at >= this SM % is busy; below it, it only holds the GPU.
 UTIL_STALE = 2.5  # Seconds without a new SM sample before a process counts as idle (busy ones: up to 1.6).
@@ -229,7 +230,9 @@ def collector_running(directory):
 def without_ignored_users(devices):
     for device in devices:
         device["processes"] = [
-            process for process in device["processes"] if process["user"] not in IGNORED_USERS
+            process for process in device["processes"]
+            if process["user"] not in IGNORED_USERS
+            and (process["uid"] is None or process["uid"] >= MIN_HUMAN_UID)
         ]
     return devices
 
