@@ -1,0 +1,14 @@
+# Shared Codex settings. install.fish merges these into ~/.codex/config.toml.
+# That file also holds local state (project trust, plugin paths), so it is not a symlink.
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approvals_reviewer = "auto_review"
+model_auto_compact_token_limit = 200000
+model_auto_compact_token_limit_scope = "total"
+
+[tui]
+vim_mode_default = true
+status_line = ["model", "reasoning", "context-used", "git-branch", "project-name", "five-hour-limit", "weekly-limit"]
+
+[notice]
+hide_rate_limit_model_nudge = true

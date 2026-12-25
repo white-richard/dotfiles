@@ -13,6 +13,8 @@ or exit 1
 set DOTFILES_DIR (cd (status dirname); and pwd)
 set CONFIG_DIR "$HOME/.config"
 set CLAUDE_DIR "$HOME/.claude"
+set CODEX_DIR "$HOME/.codex"
+set -q CODEX_HOME[1]; and test -n "$CODEX_HOME"; and set CODEX_DIR "$CODEX_HOME"
 set APPS fish nvim tmux zed git ruff ty stylua ghostty Code lazygit
 
 # Binaries Mason installs that nvim and Zed share
@@ -186,7 +188,9 @@ function link_configs
     test (uname) = Darwin; and set os macos
     link "$DOTFILES_DIR/ghostty/$os.conf" "$CONFIG_DIR/ghostty/os.conf" ghostty/os.conf
     link_items "$DOTFILES_DIR/claude" "$CLAUDE_DIR" claude skills
-    run_step "codex status line" python3 "$DOTFILES_DIR/scripts/codex_status_line.py"
+    # Link the whole folder: Codex may not follow links to single rule files
+    link "$DOTFILES_DIR/codex/rules" "$CODEX_DIR/rules" codex/rules
+    run_step "codex config" python3 "$DOTFILES_DIR/scripts/codex_config.py"
 end
 
 function link_formatters

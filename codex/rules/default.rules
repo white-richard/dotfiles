@@ -1,0 +1,11 @@
+prefix_rule(
+    pattern = ["git", "commit"],
+    decision = "forbidden",
+    justification = "Codex must never create Git commits. The user commits manually.",
+)
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "Codex must never push to a remote. The user pushes manually.",
+)
