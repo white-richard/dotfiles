@@ -68,12 +68,8 @@
   },
   "skipAutoPermissionPrompt": true,
   "autoCompactWindow": 400000,
-  "theme": "light-daltonized",
   "editorMode": "vim",
-  "autoCompactWindow": 400000,
   "theme": "auto",
-  "editorMode": "vim",
-  "skipAutoPermissionPrompt": true,
   "autoMode": {
     "allow": [
       "$defaults",
