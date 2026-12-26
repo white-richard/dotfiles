@@ -27,17 +27,6 @@
   "enabledPlugins": {},
   "extraKnownMarketplaces": {},
   "effortLevel": "high",
-  "autoCompactWindow": 400000,
-  "theme": "auto",
-  "editorMode": "vim",
-  "autoMode": {
-    "allow": [
-      "$defaults",
-      "Bash(uv sync:*)",
-      "Bash(uv run:*)",
-      "Bash(uv lock:*)"
-    ]
-  },
   "modelSettings": {
     "claude-sonnet-5": {
       "effortLevel": "medium",
@@ -81,6 +70,10 @@
   "autoCompactWindow": 400000,
   "theme": "light-daltonized",
   "editorMode": "vim",
+  "autoCompactWindow": 400000,
+  "theme": "auto",
+  "editorMode": "vim",
+  "skipAutoPermissionPrompt": true,
   "autoMode": {
     "allow": [
       "$defaults",
