@@ -1,3 +1,4 @@
 .env
 /package-lock.json
 __pycache__
+!AGENTS.md
