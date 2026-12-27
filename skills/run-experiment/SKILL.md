@@ -40,6 +40,7 @@ what will run and how success is judged by reading config.toml.
   Keep only experiment-specific code local.
 - Avoid copying code between experiments or importing from
   one experiment into another.
+- Introduce shared abstractions only as concrete needs emerge.
 
 ## Verification
 
