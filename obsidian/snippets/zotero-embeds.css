@@ -1,0 +1,12 @@
+/* Zotero literature notes: when a whole note is embedded (![[citekey]]),
+   show only what is under "Persistent Notes".
+   Opening the note itself is unaffected. */
+
+/* Everything above and including the "Persistent Notes" heading */
+.markdown-embed .markdown-preview-section > div:has(~ div > [data-heading="Persistent Notes" i]),
+.markdown-embed .markdown-preview-section > div:has(> [data-heading="Persistent Notes" i]),
+/* The "In-text Annotations" heading and everything below it */
+.markdown-embed .markdown-preview-section > div:has(> [data-heading="In-text Annotations" i]),
+.markdown-embed .markdown-preview-section > div:has(> [data-heading="In-text Annotations" i]) ~ div {
+  display: none;
+}

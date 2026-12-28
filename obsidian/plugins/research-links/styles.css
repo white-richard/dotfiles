@@ -1,0 +1,30 @@
+@media print {
+  .advisor-update {
+    --text-normal: #1c2d39;
+    --text-accent: #17645f;
+    --link-external-color: #17645f;
+    --font-text-size: 11pt;
+    line-height: 1.46;
+  }
+  .advisor-update .metadata-container,
+  .advisor-update .frontmatter-container {display:none !important;}
+  .advisor-update h1, .advisor-update .inline-title {
+    color:#183345;
+    font-size: 21pt;
+    font-weight: 650;
+    padding-bottom: 9pt;
+    border-bottom: 2px solid #18716e;
+    break-after: avoid;
+  }
+  .advisor-update h2 {
+    font-size: 13pt;
+    color: #116660;
+    margin: 1.25em 0 .35em;
+    break-after: avoid;
+  }
+  .advisor-update p { margin: .5em 0; orphans: 3; widows: 3; }
+  .advisor-update img {max-width:100%; max-height:4.2in; object-fit:contain;}
+  .advisor-update p:has(img), .advisor-update table {break-inside:avoid;}
+  .advisor-update p:has(img) em {font-size: 9pt; color:#465965; font-style:normal;}
+  .advisor-update a.external-link {background:none; padding-right:0; color:#116660;}
+}
