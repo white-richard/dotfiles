@@ -21,6 +21,7 @@ context that I don't need to remember previous work.
 - For confirmatory work, agree on the design and decision
   criteria before seeing results. Ask me for my predictions
   and confidence.
+- Note the expected winner, the margin, what is held constant, and what result would change my mind.
 - Explain what varies, what stays fixed and why.
 - When comparing methods, agree on fair tuning.
 - When reproducing published work, check the paper and
