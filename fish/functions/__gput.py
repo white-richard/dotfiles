@@ -5,9 +5,13 @@ import datetime as dt
 import json
 import os
 import pwd
+import shlex
 import shutil
+import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import __gpuu as gpuu  # Sibling helper; the script's directory is on sys.path.
 
@@ -622,6 +626,47 @@ def offer_start_at_boot(directory):
     print()
 
 
+def configured_hosts(path):
+    for line in path.read_text().splitlines():
+        if line.startswith("SSH_MACHINES="):
+            hosts = " ".join(shlex.split(line.split("=", 1)[1], comments=True)).split()
+            if hosts:
+                return list(dict.fromkeys(hosts))
+    raise ValueError(f"No SSH_MACHINES in {path}")
+
+
+def report_all(hosts, days, args):
+    # Keep arguments out of the remote shell and use the host's own local time.
+    script = Path(__file__).with_name("__gput_host.py").read_text()
+    script += f"\nreport({days}, {args.user!r}, {args.me!r}, {args.gpu!r})\n"
+
+    def query(host):
+        try:
+            result = subprocess.run(
+                ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "--", host,
+                 "cd ~/.config/fish/functions && python3 -B -"],
+                input=script, capture_output=True, text=True, timeout=15,
+            )
+        except subprocess.TimeoutExpired:
+            return host, False, "timed out"
+        except OSError as error:
+            return host, False, str(error)
+        if result.returncode or not result.stdout.strip():
+            reason = result.stderr.strip() or f"no report (exit {result.returncode})"
+            return host, False, reason.splitlines()[-1]
+        return host, True, result.stdout.strip().splitlines()[-1]
+
+    width = max(map(len, hosts))
+    window = "today" if days == 1 else f"last {days} days including today"
+    print(f"GPU usage for {window} (host local time)")
+    failed = False
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for host, ok, message in pool.map(query, hosts):
+            failed |= not ok
+            print(f"{host:<{width}}  {'' if ok else 'error: '}{message}", flush=True)
+    return int(failed)
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog=",gput",
@@ -629,6 +674,8 @@ def main():
         epilog="Examples: ,gput | ,gput 7 | ,gput 7 --user alice | ,gput --me. "
         "Days include today through now. History begins the first time you run ,gput.",
     )
+    parser.add_argument("--all", action="store_true",
+                        help="summarize current occupancy and recorded usage for SSH_MACHINES in dotfiles .env")
     parser.add_argument("days", nargs="?", type=int, metavar="N", help="last N calendar days, including today")
     parser.add_argument("--days", type=int, dest="day_count", metavar="N", help="same as positional N")
     charts = parser.add_argument_group("Optional legacy charts")
@@ -658,6 +705,16 @@ def main():
     legacy = args.weeks is not None or args.avg or args.daily or args.hourly is not None or args.when
     if days is not None and legacy:
         parser.error("N/--days cannot be combined with legacy chart options")
+    if args.all:
+        if legacy or args.setup:
+            parser.error("--all cannot be combined with --setup or legacy charts")
+        try:
+            hosts = configured_hosts(Path(__file__).resolve().parents[2] / ".env")
+        except FileNotFoundError as error:
+            parser.error(f'Create {error.filename} with SSH_MACHINES="host1 host2"')
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        return report_all(hosts, days or 1, args)
     args.weeks = args.weeks if args.weeks is not None else 4
     if args.weeks < 1 or args.width < 1 or args.height < 2:
         parser.error("--weeks and --width must be positive; --height at least 2")
