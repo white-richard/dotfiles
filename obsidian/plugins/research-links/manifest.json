@@ -1,9 +1,9 @@
 {
   "id": "research-links",
   "name": "Research",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minAppVersion": "1.6.0",
-  "description": "Import GitHub figures and revision links. Add dated updates to your running meeting document and export the latest update as a PDF.",
+  "description": "Paste GitHub figures into notes and link to specific file revisions.",
   "author": "Local tools",
   "isDesktopOnly": true
 }
