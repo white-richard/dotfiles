@@ -654,7 +654,13 @@ def report_all(hosts, days, args):
         if result.returncode or not result.stdout.strip():
             reason = result.stderr.strip() or f"no report (exit {result.returncode})"
             return host, False, reason.splitlines()[-1]
-        return host, True, result.stdout.strip().splitlines()[-1]
+        try:
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+        except ValueError:
+            return host, False, "invalid GPU report"
+        if not isinstance(report, str):
+            return host, False, "invalid GPU report"
+        return host, True, report
 
     width = max(map(len, hosts))
     window = "today" if days == 1 else f"last {days} days including today"
@@ -675,7 +681,7 @@ def main():
         "Days include today through now. History begins the first time you run ,gput.",
     )
     parser.add_argument("--all", action="store_true",
-                        help="summarize current occupancy and recorded usage for SSH_MACHINES in dotfiles .env")
+                        help="show machine and GPU usage for SSH_MACHINES in dotfiles .env")
     parser.add_argument("days", nargs="?", type=int, metavar="N", help="last N calendar days, including today")
     parser.add_argument("--days", type=int, dest="day_count", metavar="N", help="same as positional N")
     charts = parser.add_argument_group("Optional legacy charts")

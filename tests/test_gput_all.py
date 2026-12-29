@@ -23,8 +23,23 @@ class AllMachinesTest(unittest.TestCase):
                 gput.configured_hosts(path)
 
     def test_remote_report_and_partial_failure(self):
+        lines = self.remote_report(["-g", "0", "--user", "alice"])
+        self.assertIn("1/1 occupied now (alice)  |  0.5 GPU-h  50% used  3% recorded  alice 0.5h", lines[1])
+        self.assertIn("GPU 0  occupied (alice)  |  0.5 GPU-h  50% used  3% recorded  alice 0.5h", lines[2])
+        self.assertIn("offline  error: timed out", lines[3])
+        self.assertIn("now unknown  |  0.5 GPU-h", lines[4])
+        self.assertIn("GPU 0  now unknown", lines[5])
+        self.assertNotIn("GPU 1", "".join(lines))
+
+    def test_all_gpus(self):
+        lines = self.remote_report([])
+        self.assertIn("1/2 occupied now (alice)  |  1.5 GPU-h  75% used", lines[1])
+        self.assertIn("GPU 0  occupied (alice)  |  0.5 GPU-h  50% used", lines[2])
+        self.assertIn("GPU 1  free  |  1.0 GPU-h  100% used", lines[3])
+
+    def remote_report(self, args):
         now = dt.datetime(2026, 11, 11, 12).timestamp()
-        devices = [dict(index=0, processes=[dict(user="alice")]), dict(index=1, processes=[])]
+        devices = [dict(uuid="a", index=0, processes=[dict(user="alice")]), dict(uuid="b", index=1, processes=[])]
         records = {
             (now - 86400, "a"): dict(index=0, name="GPU", observed=3600, users={"alice": 1800}),
             (now - 3600, "b"): dict(index=1, name="GPU", observed=3600, users={"bob": 3600}),
@@ -40,7 +55,7 @@ class AllMachinesTest(unittest.TestCase):
                 exec(input, {})
             return subprocess.CompletedProcess(command, 0, stdout=out.getvalue(), stderr="")
 
-        with (mock.patch.object(sys, "argv", [",gput", "--all", "2", "-g", "0", "--user", "alice"]),
+        with (mock.patch.object(sys, "argv", [",gput", "--all", "2", *args]),
               mock.patch.object(gput, "configured_hosts", return_value=["one", "offline", "stale"]),
               mock.patch.object(gput, "ThreadPoolExecutor") as pool,
               mock.patch.object(gput.subprocess, "run", side_effect=ssh),
@@ -52,7 +67,4 @@ class AllMachinesTest(unittest.TestCase):
             pool.return_value.__enter__.return_value.map = map
             self.assertEqual(gput.main(), 1)
             start.assert_not_called()
-        lines = output.getvalue().splitlines()
-        self.assertIn("1/1 occupied now (alice)  |  0.5 GPU-h  50% used  3% recorded  alice 0.5h", lines[1])
-        self.assertIn("offline  error: timed out", lines[2])
-        self.assertIn("now unknown  |  0.5 GPU-h", lines[3])
+        return output.getvalue().splitlines()
