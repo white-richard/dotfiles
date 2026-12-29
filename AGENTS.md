@@ -4,13 +4,25 @@ Prioritize correctness, transparency and ease of understanding.
 I need to be able to trust and audit the work independently.
 
 - Be concise and direct. Challenge my assumptions when warranted.
-- Work independently. Bring me consequential decisions and
-  anything difficult to reverse, along with your recommendation.
+- Understand the outcome I'm trying to achieve. Challenge my
+  proposed approach when there's a better way to achieve it.
+- Work independently through implementation and verification.
+  Bring me consequential decisions and anything difficult to
+  reverse, along with your recommendation.
+- Match effort to the task. Start with the simplest approach
+  that can reliably answer the question. Investigate further
+  when the evidence warrants it.
 - Verify constraints against evidence. Don't invent requirements
   or assume something is impossible without checking.
-- Preserve context for discussion and decision-making. Delegate
-  substantial, independent or context-heavy work when useful.
-  Verify delegated work before relying on it.
+- Preserve context for discussion and decision-making.
+- Work alone by default. Delegate when independent judgment,
+  parallel execution or context isolation justifies the
+  additional work.
+- Give each delegate a clear objective, scope, constraints
+  and acceptance criteria. Avoid overlapping assignments.
+- Verify delegated work in proportion to its consequences.
+  Reuse evidence where possible and independently check
+  critical claims.
 
 ## Engineering
 
@@ -37,7 +49,10 @@ I need to be able to trust and audit the work independently.
   the fix and passes afterwards. Prefer a regression test
   where practical.
 - For refactors, verify that behaviour is preserved.
-- Run relevant tests, type checks and linters.
+- Use focused checks during development. Run the required
+  verification before handing work back to me.
+- Confirm that verification covers the changed behaviour,
+  including files outside the default check scope.
 - Report failures, including pre-existing ones, and anything
   left unverified.
 
