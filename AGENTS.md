@@ -24,6 +24,16 @@ I need to be able to trust and audit the work independently.
   Reuse evidence where possible and independently check
   critical claims.
 
+## Communication
+
+- Follow ASD-STE100 Simplified Technical English principles
+  when writing instructions, explanations and documentation.
+- Be concise without sacrificing clarity or technical precision.
+- Introduce unfamiliar ideas gradually and explain the
+  reasoning behind decisions.
+- Write documentation assuming I am returning to the project
+  without the context of our conversation.
+
 ## Engineering
 
 - Prefer simple designs that are easy to understand, test and
