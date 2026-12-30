@@ -3,7 +3,7 @@
 Prioritize correctness, transparency and ease of understanding.
 I need to be able to trust and audit the work independently.
 
-- Be concise and direct. Challenge my assumptions when warranted.
+- Challenge my assumptions when warranted.
 - Understand the outcome I'm trying to achieve. Challenge my
   proposed approach when there's a better way to achieve it.
 - Work independently through implementation and verification.
